@@ -12,7 +12,6 @@ import {
   CopilotStatus,
   DecisionAction,
   DelayRiskPrediction,
-  DeploymentMode,
   KnowledgeDoc,
   ManufacturingRole,
 } from "@/types";
@@ -25,28 +24,18 @@ export interface SopPayload {
   excerpt: string;
 }
 
-export interface DashboardContextType {
+interface DashboardContextType {
   userId: string | null;
   userName: string | null;
   selectedRole: ManufacturingRole;
-  setSelectedRole: (role: ManufacturingRole) => void;
-  deploymentMode: DeploymentMode;
-  setDeploymentMode: (mode: DeploymentMode) => void;
   isApiLive: boolean;
   copilotStatus: CopilotStatus;
   showToast: (msg: string, tone?: "success" | "error") => void;
-  openCopilot: () => void;
   askCopilotWithPrompt: (query: string) => Promise<void>;
   actions: DecisionAction[];
   setActions: React.Dispatch<React.SetStateAction<DecisionAction[]>>;
   auditLog: AuditLogEntry[];
-  reviewingAction: DecisionAction | null;
   setReviewingAction: (act: DecisionAction | null) => void;
-  handleDecisionReview: (
-    actionId: string,
-    decision: "AUTHORIZED" | "OVERRIDDEN",
-    notes: string
-  ) => Promise<void>;
   knowledgeDocs: KnowledgeDoc[];
   addKnowledgeDoc: (payload: SopPayload) => Promise<{ syncedToBackend: boolean }>;
   saveSopClauses: (rows: SopPayload[]) => Promise<boolean>;

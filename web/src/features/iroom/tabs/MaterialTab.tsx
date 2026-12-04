@@ -6,7 +6,7 @@ import { MaterialDeliveryItem } from "@/types";
 import { IRoomTable } from "../IRoomTable";
 import { useT } from "@/lib/i18n";
 
-export interface MaterialTabProps {
+interface MaterialTabProps {
   searchQuery: string;
   handleInspectWithAI: (entityName: string, detail: string) => void;
   materials: MaterialDeliveryItem[];

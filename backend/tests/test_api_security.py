@@ -17,18 +17,28 @@ import database  # noqa: E402
 from app import security, state  # noqa: E402
 from main import app  # noqa: E402
 
-DEMO_EMAIL = database.INITIAL_USERS[0]["email"]
-DEMO_ROLE = database.INITIAL_USERS[0]["role"]
-DEMO_PASSWORD = database.DEFAULT_DEMO_PASSWORD
+ALICE_USER = {
+    "id": "usr-alice",
+    "supabase_uid": "11111111-1111-1111-1111-111111111111",
+    "email": "ops.lead@mdip.id",
+    "name": "Budi Santoso",
+    "role": "Operations Manager",
+}
+BOB_USER = {
+    "id": "usr-bob",
+    "supabase_uid": "22222222-2222-2222-2222-222222222222",
+    "email": "plant.manager@mdip.id",
+    "name": "Hendra Wijaya",
+    "role": "Plant Manager",
+}
+DEMO_ROLE = ALICE_USER["role"]
 
 PROTECTED_GETS = [
     "/api/v1/risks/prediction",
     "/api/v1/risks/decisions",
     "/api/v1/risks/audit-log",
     "/api/v1/scheduler/wbs",
-    "/api/v1/iroom/overview",
     "/api/v1/iroom/materials",
-    "/api/v1/dashboard/overview",
     "/api/v1/knowledge/docs",
     "/api/v1/copilot/status",
 ]
@@ -37,9 +47,8 @@ PROTECTED_POSTS = [
     ("/api/v1/copilot/chat", {"query": "status", "role": "Operations Manager"}),
     ("/api/v1/knowledge/ingest", {"doc_code": "SOP-X", "title": "x", "content": "x"}),
     ("/api/v1/iroom/materials", {}),
-    ("/api/copilot/ask", {"query": "status"}),
 ]
-PUBLIC_GETS = ["/health", "/api/health", "/api/v1/ml/model-card", "/api/v1/auth/google/config"]
+PUBLIC_GETS = ["/health", "/api/health", "/api/v1/ml/model-card"]
 
 SAMPLE_CSV = (
     "Task Code,Task Name,Planned Duration,Actual Duration,Predecessors\n"
@@ -60,22 +69,25 @@ class SecurityTestBase(unittest.TestCase):
         cls._tmp = tempfile.TemporaryDirectory()
         database.DB_PATH = os.path.join(cls._tmp.name, "security.db")
         database.init_db()
+        cls._auth_patch = patch(
+            "app.security.supabase_user",
+            side_effect=lambda tok: {"token-alice": ALICE_USER, "token-bob": BOB_USER}.get(tok),
+        )
+        cls._auth_patch.start()
         cls.client = TestClient(app)
 
     @classmethod
     def tearDownClass(cls):
+        cls._auth_patch.stop()
         database.DB_PATH = cls._orig_db
         cls._env.stop()
         cls._tmp.cleanup()
 
     def setUp(self):
-        for limiter in (security.login_failures, security.registrations, security.inspections):
-            limiter.reset()
+        security.inspections.reset()
 
-    def login(self, email=DEMO_EMAIL, password=DEMO_PASSWORD):
-        res = self.client.post("/api/v1/auth/login", json={"email": email, "password": password})
-        self.assertEqual(res.status_code, 200, res.text)
-        return {"Authorization": f"Bearer {res.json()['token']}"}
+    def login(self, who="alice"):
+        return {"Authorization": f"Bearer token-{who}"}
 
 
 class TestProtectedRoutes(SecurityTestBase):
@@ -165,43 +177,6 @@ class TestDecisionSignOff(SecurityTestBase):
         self.assertEqual(res.status_code, 422)
 
 
-class TestRateLimits(SecurityTestBase):
-    def test_login_locks_after_repeated_failures(self):
-        for _ in range(security.login_failures.max_events):
-            res = self.client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": "wrong-password"})
-            self.assertEqual(res.status_code, 401)
-        res = self.client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD})
-        self.assertEqual(res.status_code, 429)
-        self.assertIn("retry-after", {k.lower() for k in res.headers})
-
-    def test_successful_login_clears_failures(self):
-        for _ in range(security.login_failures.max_events - 1):
-            self.client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": "wrong-password"})
-        self.login()
-        res = self.client.post("/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": "wrong-password"})
-        self.assertEqual(res.status_code, 401)
-
-    def test_register_rejects_unlisted_role(self):
-        res = self.client.post(
-            "/api/v1/auth/register",
-            json={"email": "new.user@mdip.id", "password": "secret123", "name": "New User", "role": "Administrator"},
-        )
-        self.assertEqual(res.status_code, 422)
-
-    def test_registration_is_rate_limited(self):
-        for i in range(security.registrations.max_events):
-            res = self.client.post(
-                "/api/v1/auth/register",
-                json={"email": f"reg{i}@mdip.id", "password": "secret123", "name": f"Reg {i}", "role": DEMO_ROLE},
-            )
-            self.assertEqual(res.status_code, 200, res.text)
-        res = self.client.post(
-            "/api/v1/auth/register",
-            json={"email": "one.more@mdip.id", "password": "secret123", "name": "One More", "role": DEMO_ROLE},
-        )
-        self.assertEqual(res.status_code, 429)
-
-
 class TestPublicInspection(SecurityTestBase):
     def test_inspection_scores_without_storing(self):
         before = dict(state.BASELINE_ANALYSIS)
@@ -249,8 +224,8 @@ class TestPerUserSchedules(SecurityTestBase):
         self.assertEqual(res.status_code, 200, res.text)
 
     def test_upload_is_private_to_the_uploader(self):
-        alice = self.login()
-        bob = self.login(email=database.INITIAL_USERS[1]["email"])
+        alice = self.login("alice")
+        bob = self.login("bob")
         baseline_tasks = len(self.client.get("/api/v1/scheduler/wbs", headers=bob).json())
 
         self._upload(alice)
@@ -265,16 +240,16 @@ class TestPerUserSchedules(SecurityTestBase):
         self.assertNotIn("prj-active", bob_projects)
 
     def test_reload_without_file_returns_to_baseline(self):
-        alice = self.login()
+        alice = self.login("alice")
         self._upload(alice)
         res = self.client.post("/api/v1/scheduler/upload", headers=alice)
         self.assertEqual(res.status_code, 200, res.text)
         self.assertEqual(res.json()["filename"], state.BASELINE_ANALYSIS["filename"])
-        self.assertIsNone(database.load_user_analysis(database.INITIAL_USERS[0]["id"]))
+        self.assertIsNone(database.load_user_analysis(ALICE_USER["id"]))
 
     def test_sign_offs_are_scoped_to_the_user(self):
-        alice = self.login()
-        bob = self.login(email=database.INITIAL_USERS[1]["email"])
+        alice = self.login("alice")
+        bob = self.login("bob")
         decisions = self.client.get("/api/v1/risks/decisions", headers=alice).json()
         self.assertTrue(decisions)
         action_id = decisions[0]["id"]
@@ -327,22 +302,7 @@ class TestCors(SecurityTestBase):
             self.assertEqual(security.cors_origins(), ["https://a.example", "https://b.example"])
 
 
-class TestAuthSecret(unittest.TestCase):
-    def test_production_without_secret_fails_closed(self):
-        with patch.dict(os.environ, {"MDIP_ENV": "production"}):
-            os.environ.pop("MDIP_AUTH_SECRET", None)
-            with self.assertRaises(RuntimeError):
-                database.assert_auth_configured()
-
-    def test_production_rejects_short_secret(self):
-        with patch.dict(os.environ, {"MDIP_ENV": "production", "MDIP_AUTH_SECRET": "too-short"}):
-            with self.assertRaises(RuntimeError):
-                database.assert_auth_configured()
-
-    def test_production_accepts_strong_secret(self):
-        with patch.dict(os.environ, {"MDIP_ENV": "production", "MDIP_AUTH_SECRET": "x" * 48}):
-            database.assert_auth_configured()
-
+class TestClientIp(unittest.TestCase):
     def test_forwarded_for_is_ignored_outside_production(self):
         request = type("R", (), {"headers": {"x-forwarded-for": "1.2.3.4"}, "client": type("C", (), {"host": "127.0.0.1"})()})()
         with patch.object(security, "PRODUCTION", False):

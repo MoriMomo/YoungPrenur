@@ -3,9 +3,7 @@
 
 import json
 from typing import Any, Dict, Optional
-import urllib.error
 import urllib.parse
-import urllib.request
 
 from database._core import _connect, _from_jsonb, _now_iso, _sb_request, _supabase_key, log
 

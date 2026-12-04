@@ -7,7 +7,7 @@ from uuid import UUID
 import jwt
 from fastapi import HTTPException
 
-from app.firebase_auth import DEFAULT_ROLE, PLANT_ROLES
+from app.config import DEFAULT_ROLE, PLANT_ROLES
 
 
 @lru_cache(maxsize=2)

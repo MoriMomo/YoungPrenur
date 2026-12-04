@@ -46,7 +46,7 @@ function mapBackendWbs(tasks: BackendWbsTask[]): WbsTask[] {
 
 export class ScheduleUploadError extends Error {}
 
-export interface ScheduleUploadResponse {
+interface ScheduleUploadResponse {
   success: boolean;
   filename: string;
   tasks_extracted: number;

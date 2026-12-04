@@ -240,8 +240,7 @@ export const ScheduleUploader: React.FC<ScheduleUploaderProps> = ({
   const handleLoadSample = async () => {
     setIsUploading(true);
     try {
-      const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
-      const res = await fetch(`${basePath}/sample_master_schedule_wbs.csv`);
+      const res = await fetch("/sample_master_schedule_wbs.csv");
       if (!res.ok) {
         onToast?.(t("The sample schedule could not be loaded.", "Jadwal contoh tidak dapat dimuat."), "error");
         return;

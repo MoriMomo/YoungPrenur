@@ -7,7 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 
 gsap.registerPlugin(ScrollTrigger);
-import { FileSpreadsheet, Loader2, Upload } from "lucide-react";
+import { FileSpreadsheet, Loader2, TriangleAlert, Upload, UserCheck } from "lucide-react";
 import { ManufacturingRole } from "@/types";
 import { ROLES, ROLE_PRESETS } from "@/lib/mock-data";
 import { inspectScheduleFile, ScheduleUploadError } from "@/lib/api";
@@ -134,6 +134,28 @@ const METHOD: { title: [string, string]; body: [string, string] }[] = [
       "Recommended actions cite the SOP clause they rely on. A named supervisor authorizes or overrides each one, and every decision lands in the audit log.",
       "Tindakan yang disarankan mengutip klausul SOP yang menjadi dasarnya. Supervisor bernama menyetujui atau membatalkan tiap tindakan, dan semua keputusan tercatat di log audit.",
     ],
+  },
+];
+
+// The plain-language version of METHOD, for visitors who are not planners.
+const HOW: { icon: typeof Upload; title: Pair; body: Pair }[] = [
+  {
+    icon: Upload,
+    title: ["Upload the schedule", "Unggah jadwal"],
+    body: ["The file the factory already uses: Excel, MS Project or Primavera.", "File yang sudah dipakai pabrik: Excel, MS Project, atau Primavera."],
+  },
+  {
+    icon: TriangleAlert,
+    title: ["MDIP flags what may run late", "MDIP menandai yang bisa terlambat"],
+    body: [
+      "Like a maps app that warns you will be late before you leave, and tells you why.",
+      "Seperti aplikasi peta yang memberi tahu Anda akan terlambat sebelum berangkat, lengkap dengan alasannya.",
+    ],
+  },
+  {
+    icon: UserCheck,
+    title: ["A supervisor decides", "Supervisor memutuskan"],
+    body: ["Authorize or override the suggested fix. Every decision is recorded.", "Setujui atau batalkan saran perbaikannya. Setiap keputusan tercatat."],
   },
 ];
 
@@ -447,8 +469,7 @@ export default function LandingPage() {
   const trySample = async () => {
     // Jump before the results land: re-renders cancel a smooth scroll, and the GSAP rebuild after results resets a late one.
     document.getElementById("inspection-title")?.scrollIntoView({ block: "start" });
-    const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
-    const res = await fetch(`${base}/sample_master_schedule_wbs.csv`);
+    const res = await fetch("/sample_master_schedule_wbs.csv");
     if (!res.ok) {
       setNotice(t("The sample schedule could not be loaded.", "Jadwal contoh tidak dapat dimuat."));
       return;
@@ -596,11 +617,11 @@ export default function LandingPage() {
           </div>
           <div className="lg:col-span-7">
             <p data-hero-eyebrow className="font-mono text-xs uppercase tracking-[0.08em] text-ink-3">
-              {t("Schedule Delay-Risk Inspection", "Inspeksi Risiko Keterlambatan Jadwal")}
+              {t("Early warning for factory schedules", "Peringatan dini untuk jadwal pabrik")}
             </p>
             <h1 className="mt-3 font-display text-[44px] font-extrabold uppercase leading-[0.95] tracking-[-0.01em] text-ink sm:text-[56px] lg:text-[60px] xl:text-[72px]">
               <ShinyText
-                text={t("Know which tasks will slip before the work cell stalls", "Ketahui tugas yang akan mundur sebelum sel kerja berhenti")}
+                text={t("See which tasks will run late, before it happens", "Ketahui tugas mana yang akan terlambat, sebelum terjadi")}
                 color="#14181c"
                 shineColor="#2b3fbf"
                 speed={2.2}
@@ -612,8 +633,8 @@ export default function LandingPage() {
             </h1>
             <p data-hero-lead className="mt-5 max-w-136 text-base leading-relaxed text-ink-2">
               {t(
-                "Upload the schedule you already export from MS Project, Primavera P6 or Excel. MDIP shows which tasks are likely to be late, why, and what to do about it, and a supervisor signs off every fix.",
-                "Unggah jadwal yang sudah Anda ekspor dari MS Project, Primavera P6, atau Excel. MDIP menunjukkan tugas mana yang kemungkinan terlambat, alasannya, dan tindakannya, lalu supervisor mengesahkan setiap perbaikan."
+                "Factories plan their work in Excel, MS Project or Primavera. MDIP reads that schedule, flags the tasks likely to run late, explains why and suggests what to do. A supervisor makes the final call.",
+                "Pabrik menyusun jadwal kerja di Excel, MS Project, atau Primavera. MDIP membaca jadwal itu, menandai tugas yang kemungkinan terlambat, menjelaskan alasannya, dan menyarankan langkahnya. Keputusan akhir tetap di tangan supervisor."
               )}
             </p>
             <div data-hero-cta className="mt-6 flex flex-wrap gap-2.5">
@@ -641,8 +662,8 @@ export default function LandingPage() {
                   <h2 className="font-display text-xl font-bold text-ink">{t("Or check your own schedule", "Atau periksa jadwal Anda sendiri")}</h2>
                   <p className="mt-1 text-sm text-ink-2">
                     {t(
-                      "Drop a CSV, Excel, Primavera P6 (.xer), or MS Project (.xml) file here, or choose one to inspect tasks, critical path, and delay risk.",
-                      "Letakkan file CSV, Excel, Primavera P6 (.xer), atau MS Project (.xml) di sini, atau pilih satu untuk memeriksa tugas, jalur kritis, dan risiko terlambat."
+                      "Drop a CSV, Excel, Primavera P6 (.xer) or MS Project (.xml) file here, or choose one to check each task's delay risk and the tasks that set the finish date.",
+                      "Letakkan file CSV, Excel, Primavera P6 (.xer), atau MS Project (.xml) di sini, atau pilih satu untuk memeriksa risiko terlambat tiap tugas dan tugas yang menentukan tanggal selesai."
                     )}
                   </p>
                   <div
@@ -694,7 +715,7 @@ export default function LandingPage() {
             <div className="flex items-baseline gap-3">
               <span className="font-mono-numbers text-4xl font-bold tracking-tight text-stamp sm:text-[42px]">0.78</span>
               <span className="font-mono text-xs uppercase tracking-[0.06em] text-ink-3">
-                {t("vs 0.53 rule baseline", "vs 0,53 aturan dasar")}
+                {t("vs 0.53 old rules", "vs 0,53 cara lama")}
               </span>
             </div>
             <div className="space-y-1.5" aria-hidden="true">
@@ -705,26 +726,29 @@ export default function LandingPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2 font-mono-numbers text-[11px] text-ink-3">
-                <span className="w-12 shrink-0">{t("Rules", "Aturan")}</span>
+                <span className="w-12 shrink-0">{t("Rules", "Lama")}</span>
                 <div className="h-1.5 flex-1 bg-sheet">
                   <div className="h-full w-[53%] bg-rule-strong" />
                 </div>
               </div>
             </div>
             <p className="text-sm leading-snug text-ink-2">
-              {t("Held-out ROC-AUC across 51 unseen real manufacturing projects.", "ROC-AUC pada 51 proyek manufaktur nyata di luar data latih.")}
+              {t(
+                "How well MDIP tells late tasks from on-time ones, tested on 51 real projects it never saw (ROC-AUC).",
+                "Seberapa baik MDIP membedakan tugas yang akan terlambat dari yang tepat waktu, diuji pada 51 proyek nyata yang belum pernah dilihatnya (ROC-AUC)."
+              )}
             </p>
           </div>
 
           <div className="flex flex-col justify-between gap-3 px-5 py-5 sm:px-8">
             <div className="flex items-baseline gap-3">
               <span className="font-mono-numbers text-4xl font-bold tracking-tight text-ink sm:text-[42px]">2,000</span>
-              <span className="font-mono text-xs uppercase tracking-[0.06em] text-ink-3">P50 / P80</span>
+              <span className="font-mono text-xs uppercase tracking-[0.06em] text-ink-3">{t("simulations", "simulasi")}</span>
             </div>
             <p className="text-sm leading-snug text-ink-2">
               {t(
-                "Correlated Monte Carlo simulations per schedule for P50 and P80 project slip.",
-                "Simulasi Monte Carlo berkorelasi per jadwal untuk prakiraan kemunduran P50 dan P80."
+                "Each schedule is played out 2,000 ways to estimate a realistic finish date (P50 and P80).",
+                "Setiap jadwal dicoba 2.000 kali untuk memperkirakan tanggal selesai yang realistis (P50 dan P80)."
               )}
             </p>
           </div>
@@ -733,16 +757,38 @@ export default function LandingPage() {
             <div className="flex items-baseline gap-3">
               <span className="font-mono-numbers text-4xl font-bold tracking-tight text-ink sm:text-[42px]">4</span>
               <span className="font-mono text-xs uppercase tracking-[0.06em] text-ink-3">
-                {t("Native exports", "Ekspor asli")}
+                {t("file formats", "format file")}
               </span>
             </div>
             <p className="text-sm leading-snug text-ink-2">
               {t(
-                "Direct parsing for CSV, Excel (EN/ID), Primavera P6 (.xer), and MS Project XML.",
-                "Pembacaan langsung untuk CSV, Excel (EN/ID), Primavera P6 (.xer), dan MS Project XML."
+                "Reads CSV, Excel, Primavera P6 (.xer) and MS Project (.xml) files directly.",
+                "Langsung membaca file CSV, Excel, Primavera P6 (.xer), dan MS Project (.xml)."
               )}
             </p>
           </div>
+        </section>
+
+        {/* How it works, in plain words */}
+        <section aria-labelledby="how-title" className="border-b border-rule-strong px-5 py-7 sm:px-8">
+          <h2 id="how-title" className="font-display text-2xl font-bold text-ink">
+            <Words>{t("How it works", "Cara kerjanya")}</Words>
+          </h2>
+          <ol data-gsap="stagger-group" className="mt-4 grid gap-3 md:grid-cols-3">
+            {HOW.map(({ icon: Icon, title, body }, i) => (
+              <li key={title[0]} data-gsap="stagger-item" className="flex gap-3 border border-rule-strong bg-sheet px-4 py-3.5">
+                <Icon aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-stamp" strokeWidth={1.75} />
+                <div>
+                  <h3 className="font-medium text-ink">
+                    <span className="font-mono-numbers text-ink-3">{i + 1}. </span>
+                    {t(...title)}
+                  </h3>
+                  <p className="mt-1 text-sm leading-snug text-ink-2">{t(...body)}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-3 text-sm text-ink-3">{t("Try it on the example below.", "Coba langsung pada contoh di bawah.")}</p>
         </section>
 
         {/* Inspection table */}
@@ -754,6 +800,12 @@ export default function LandingPage() {
             <p className="mt-1 w-fit break-words xl:max-w-[calc(100%-140px)] text-sm text-ink-2">
               {t("Item inspected:", "Objek inspeksi:")} <span className="font-medium text-ink">{t(subject)}</span>
               {isSample && <span className="ml-2 text-ink-3">{t("(illustrative sample data)", "(data contoh ilustratif)")}</span>}
+            </p>
+            <p className="mt-1 w-fit text-xs text-ink-3 xl:max-w-[calc(100%-140px)]">
+              {t(
+                "Hold = needs a decision now · Watch = keep an eye on it · Pass = on track · Complete = already done. Click a task to see why.",
+                "Tahan = perlu keputusan sekarang · Pantau = perlu diawasi · Lolos = aman · Selesai = sudah dikerjakan. Klik tugas untuk melihat alasannya."
+              )}
             </p>
           </div>
 
@@ -778,9 +830,9 @@ export default function LandingPage() {
                     <th scope="col" className="border-b border-rule-strong px-3 py-2.5 font-medium">{t("Task", "Tugas")}</th>
                     <th scope="col" className="border-b border-rule-strong px-3 py-2.5 text-right font-medium">{t("Planned (d)", "Rencana (h)")}</th>
                     <th scope="col" className="border-b border-rule-strong px-3 py-2.5 text-right font-medium">{t("Forecast (d)", "Prakiraan (h)")}</th>
-                    <th scope="col" className="border-b border-rule-strong px-3 py-2.5 text-right font-medium">{t("Float (d)", "Float (h)")}</th>
+                    <th scope="col" className="border-b border-rule-strong px-3 py-2.5 text-right font-medium">{t("Spare (d)", "Cadangan (h)")}</th>
                     <th scope="col" className="border-b border-rule-strong px-3 py-2.5 font-medium">{t("Delay risk", "Risiko terlambat")}</th>
-                    <th scope="col" className="border-b border-rule-strong px-3 py-2.5 font-medium">{t("Main driver", "Pemicu utama")}</th>
+                    <th scope="col" className="border-b border-rule-strong px-3 py-2.5 font-medium">{t("Main reason", "Alasan utama")}</th>
                     <th scope="col" className="border-b border-rule-strong px-3 py-2.5 font-medium xl:pr-28">{t("Verdict", "Putusan")}</th>
                   </tr>
                 </thead>
@@ -878,14 +930,14 @@ export default function LandingPage() {
                         <span className={`font-mono-numbers ${over ? "font-semibold text-hold" : "text-ink"}`}>{r.forecast} {t("d", "h")}</span>
                         {r.float !== null && (
                           <>
-                            {" "}· Float <span className="font-mono-numbers text-ink">{r.float} {t("d", "h")}</span>
+                            {" "}· {t("Spare", "Cadangan")} <span className="font-mono-numbers text-ink">{r.float} {t("d", "h")}</span>
                           </>
                         )}
                       </p>
                       <div className="mt-2">
                         <RiskCell row={r} tone={v.tone} />
                       </div>
-                      {r.drivers?.[0] && <p className="mt-1 text-xs text-ink-2">{t("Main driver:", "Pemicu utama:")} {t(r.drivers[0])}</p>}
+                      {r.drivers?.[0] && <p className="mt-1 text-xs text-ink-2">{t("Main reason:", "Alasan utama:")} {t(r.drivers[0])}</p>}
                       <button
                         type="button"
                         onClick={() => toggleRow(r.code)}
@@ -908,13 +960,13 @@ export default function LandingPage() {
               <p className="mt-1 max-w-xl text-sm leading-relaxed text-ink-2">
                 {summary
                   ? t(
-                    `${summary.prob.toFixed(1)}% chance the project misses its due date · median slip +${summary.slip.toFixed(1)} days${summary.p80 !== undefined ? `, P80 +${summary.p80.toFixed(1)} days` : ""}. `,
-                    `${summary.prob.toFixed(1).replace(".", ",")}% peluang proyek melewati tenggat · median mundur +${summary.slip.toFixed(1).replace(".", ",")} hari${summary.p80 !== undefined ? `, P80 +${summary.p80.toFixed(1).replace(".", ",")} hari` : ""}. `
+                    `${summary.prob.toFixed(1)}% chance the project misses its due date · typically +${summary.slip.toFixed(1)} days late${summary.p80 !== undefined ? `, 8 in 10 simulations within +${summary.p80.toFixed(1)} days (P80)` : ""}. `,
+                    `${summary.prob.toFixed(1).replace(".", ",")}% peluang proyek melewati tenggat · biasanya terlambat +${summary.slip.toFixed(1).replace(".", ",")} hari${summary.p80 !== undefined ? `, 8 dari 10 simulasi dalam +${summary.p80.toFixed(1).replace(".", ",")} hari (P80)` : ""}. `
                   )
                   : t(`${hold} of ${rows.length} tasks are on hold. `, `${hold} dari ${rows.length} tugas ditahan. `)}
                 {t(
-                  "Delay risk is the probability a task finishes later than its float allows. Verdicts are recommendations: every action they trigger is authorized or overridden by a named supervisor and logged.",
-                  "Risiko keterlambatan adalah peluang tugas selesai melewati batas float-nya. Putusan adalah rekomendasi: setiap tindakan yang dipicunya disetujui atau dibatalkan oleh supervisor bernama dan dicatat."
+                  "Delay risk is the chance a task finishes later than its spare time allows. Verdicts are suggestions: every action they trigger is authorized or overridden by a named supervisor and recorded.",
+                  "Risiko terlambat adalah peluang tugas selesai melewati cadangan waktunya. Putusan adalah saran: setiap tindakan yang dipicunya disetujui atau dibatalkan oleh supervisor bernama dan dicatat."
                 )}
               </p>
             </div>
@@ -1042,8 +1094,8 @@ export default function LandingPage() {
               speed={0.3}
               amplitude={2}
               relief={0.8}
-              grain={0.}
-              opacity={2}
+              grain={0}
+              opacity={1}
               quality="low"
               dpr={1}
               swellOnClick={false}

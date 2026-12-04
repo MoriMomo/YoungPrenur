@@ -69,7 +69,6 @@ function actionsFromTasks(
         id: `act-${t.code.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
         title: `Mitigate ${t.code}: ${t.task}`,
         urgency,
-        urgencyBadge: urgency === "Urgent" ? "red" : "warn",
         department: priorityDepartment,
         confidence: Math.max(55, Math.min(98, pct)),
         description: `Uploaded task (${t.workCenter || "Unassigned cell"}) scores ${pct}% delay risk (+${variance}d variance). ${t.drivers?.[0] || "Monitor schedule float."}`,
@@ -199,7 +198,6 @@ export default function DashboardOverviewPage() {
           value: `${attainmentPct.toFixed(1)}%`,
           trend: tr(`${onPlanCount}/${tasks.length} tasks on plan`, `${onPlanCount}/${tasks.length} tugas sesuai rencana`),
           subtle: prediction.filename || prediction.project_name,
-          icon: "activity",
           status: attainmentPct >= 80 ? "normal" : attainmentPct >= 50 ? "warn" : "alert",
         },
         {
@@ -210,7 +208,6 @@ export default function DashboardOverviewPage() {
             `P50 mundur +${prediction.estimated_project_slippage_days.toFixed(1)} hari`
           ),
           subtle: tr(`${prediction.critical_path_tasks_count} critical-path tasks`, `${prediction.critical_path_tasks_count} tugas jalur kritis`),
-          icon: "alert",
           status:
             prediction.overall_delay_probability >= 60
               ? "alert"
@@ -223,7 +220,6 @@ export default function DashboardOverviewPage() {
           value: `${prediction.high_risk_tasks_count} / ${tasks.length}`,
           trend: tr(`${overrunCount} tasks over planned duration`, `${overrunCount} tugas melebihi durasi rencana`),
           subtle: prediction.methodology || "XGBoost + CPM",
-          icon: "layers",
           status: prediction.high_risk_tasks_count > 0 ? "warn" : "normal",
         },
         {
@@ -231,7 +227,6 @@ export default function DashboardOverviewPage() {
           value: tr(`${pendingActions.length} Pending`, `${pendingActions.length} Menunggu`),
           trend: tr(`${urgentPendingCount} urgent`, `${urgentPendingCount} mendesak`),
           subtle: tr(`${auditLog.length} signed off in session`, `${auditLog.length} disahkan di sesi ini`),
-          icon: "check",
           status: urgentPendingCount > 0 ? "alert" : "normal",
         },
       ]
@@ -253,9 +248,6 @@ export default function DashboardOverviewPage() {
       const variance = Math.max(0, t.actualDays - t.plannedDays);
       return {
         id: `risk-${t.code}`,
-        type: "risk",
-        symbol: "!",
-        symbolClass: "warn",
         title: `${t.code}: ${t.task}`,
         desc: tr(
           `${pct}% delay risk · ${t.actualDays}d forecast vs ${t.plannedDays}d plan (+${variance}d) · ${t.drivers?.[0] || "Critical schedule path"}`,

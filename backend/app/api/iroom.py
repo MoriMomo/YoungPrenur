@@ -8,7 +8,6 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query
 import database
 from app import state
 from app.security import require_user
-from app.services.insights import _compute_iroom_overview
 from seed_data import INITIAL_IROOM_DATA
 
 router = APIRouter()
@@ -79,9 +78,3 @@ def ingest_iroom_stream(
         "total_records": len(database.get_stream(stream, workspace=user["id"])),
         "replace": replace,
     }
-
-
-@router.get("/api/v1/iroom/overview")
-def get_iroom_overview(user: Dict[str, Any] = Depends(require_user)):
-    own = state.uploaded_project_row(state.get_analysis(user["id"]))
-    return _compute_iroom_overview([own] if own else None, workspace=user["id"])

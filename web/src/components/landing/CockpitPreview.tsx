@@ -31,12 +31,12 @@ export function CockpitPreview({
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <h2 id="cockpit-title" className="font-display text-[34px] font-bold leading-tight text-ink">
-            <Words>{t("Inside the cockpit", "Di dalam kokpit")}</Words>
+            <Words>{t("Inside the dashboard", "Di dalam dasbor")}</Words>
           </h2>
           <p className="mt-2 max-w-[34rem] text-sm leading-relaxed text-ink-2">
             {t(
-              "The same schedule on the critical-path timeline planners work from. Select a bar to read the reasons behind its verdict.",
-              "Jadwal yang sama pada linimasa jalur kritis yang dipakai perencana. Pilih sebuah batang untuk membaca alasan di balik putusannya."
+              "The same schedule as a timeline, the way planners see it. Red bars are tasks on hold; select a bar to see why.",
+              "Jadwal yang sama dalam bentuk garis waktu, seperti yang dilihat perencana. Batang merah adalah tugas yang ditahan; pilih batang untuk melihat alasannya."
             )}
           </p>
         </div>
@@ -49,8 +49,8 @@ export function CockpitPreview({
         <dl className="grid grid-cols-3 divide-x divide-rule border-b border-rule-strong">
           {[
             { label: t("Tasks on hold", "Tugas ditahan"), value: `${hold}/${rows.length}` },
-            { label: t("On the critical path", "Di jalur kritis"), value: `${critical}` },
-            { label: t("Forecast overrun", "Prakiraan kelebihan"), value: `+${slip} ${d}` },
+            { label: t("Set the finish date", "Menentukan tanggal selesai"), value: `${critical}` },
+            { label: t("Expected delay", "Perkiraan terlambat"), value: `+${slip} ${d}` },
           ].map((k) => (
             <div key={k.label} className="px-4 py-3 sm:px-5">
               <dt className="text-xs text-ink-3">{k.label}</dt>

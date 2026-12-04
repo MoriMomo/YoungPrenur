@@ -6,7 +6,7 @@ import { DrawingApprovalItem } from "@/types";
 import { IRoomTable } from "../IRoomTable";
 import { useT } from "@/lib/i18n";
 
-export interface DrawingTabProps {
+interface DrawingTabProps {
   searchQuery: string;
   handleInspectWithAI: (entityName: string, detail: string) => void;
   drawings: DrawingApprovalItem[];

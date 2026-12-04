@@ -25,10 +25,10 @@ export const ROLE_PRESETS: Record<ManufacturingRole, RolePreset> = {
     buyingCenterRole: "Operational Buyer",
     priorityDepartment: "Production Planning",
     kpis: [
-      { title: "Project schedule attainment", value: "91.5%", trend: "↓ 2.5%", subtle: "vs. planned baseline", icon: "▥", status: "warn" },
-      { title: "Overall delay risk", value: "65.2%", trend: "+3.5d Slippage", subtle: "critical path exposed", icon: "⚑", status: "alert" },
-      { title: "First-time quality yield", value: "97.1%", trend: "↓ 0.6%", subtle: "CMM inspection pass", icon: "✓", status: "warn" },
-      { title: "Active milestone actions", value: "4", trend: "2 urgent today", subtle: "human review queue", icon: "◉", status: "alert" }
+      { title: "Project schedule attainment", subtle: "vs. planned baseline" },
+      { title: "Overall delay risk", subtle: "critical path exposed" },
+      { title: "First-time quality yield", subtle: "CMM inspection pass" },
+      { title: "Active milestone actions", subtle: "human review queue" }
     ]
   },
   "Plant Manager": {
@@ -37,10 +37,10 @@ export const ROLE_PRESETS: Record<ManufacturingRole, RolePreset> = {
     buyingCenterRole: "Economic Buyer",
     priorityDepartment: "Engineering & R&D",
     kpis: [
-      { title: "Overall milestone compliance", value: "94.8%", trend: "↑ 1.8%", subtle: "target: 95.0%", icon: "▥", status: "normal" },
-      { title: "Critical path slippage", value: "3.5 Days", trend: "Cell 02 & M-204", subtle: "forecasted variance", icon: "⏱", status: "alert" },
-      { title: "Contract penalty exposure", value: "Rp 480M", trend: "PO-089 & PO-092", subtle: "late delivery clauses", icon: "⚑", status: "alert" },
-      { title: "On-time in-full (OTIF)", value: "96.2%", trend: "↑ 0.4%", subtle: "30-day rolling index", icon: "✓", status: "normal" }
+      { title: "Overall milestone compliance", subtle: "target: 95.0%" },
+      { title: "Critical path slippage", subtle: "forecasted variance" },
+      { title: "Contract penalty exposure", subtle: "late delivery clauses" },
+      { title: "On-time in-full (OTIF)", subtle: "30-day rolling index" }
     ]
   },
   "Production Supervisor": {
@@ -49,10 +49,10 @@ export const ROLE_PRESETS: Record<ManufacturingRole, RolePreset> = {
     buyingCenterRole: "Operational Buyer",
     priorityDepartment: "Production Planning",
     kpis: [
-      { title: "Cell 02 shift throughput", value: "890 / 1,000", trend: "↓ 11% below pace", subtle: "Assembly Cell 02", icon: "⚙", status: "alert" },
-      { title: "Cells 01 and 04 attainment", value: "95.4%", trend: "↑ On schedule", subtle: "Normal progression", icon: "▥", status: "normal" },
-      { title: "Shift technician allocation", value: "92%", trend: "1 technician shortage", subtle: "Cell 02 evening shift", icon: "♙", status: "warn" },
-      { title: "Setup and tooling delay", value: "1.4 hrs", trend: "↓ 0.3h vs yesterday", subtle: "Die changeover", icon: "⌁", status: "normal" }
+      { title: "Cell 02 shift throughput", subtle: "Assembly Cell 02" },
+      { title: "Cells 01 and 04 attainment", subtle: "Normal progression" },
+      { title: "Shift technician allocation", subtle: "Cell 02 evening shift" },
+      { title: "Setup and tooling delay", subtle: "Die changeover" }
     ]
   },
   "Maintenance Lead": {
@@ -61,10 +61,10 @@ export const ROLE_PRESETS: Record<ManufacturingRole, RolePreset> = {
     buyingCenterRole: "Technical Evaluator",
     priorityDepartment: "Maintenance",
     kpis: [
-      { title: "Press P-07 vibration index", value: "+18%", trend: "Above normal baseline", subtle: "Hydraulic stamping station", icon: "⌁", status: "alert" },
-      { title: "Machine fleet MTBF", value: "142 hrs", trend: "↑ 8.5% improvement", subtle: "Plant rolling metric", icon: "◉", status: "normal" },
-      { title: "Open PM work orders", value: "8 / 10", trend: "2 scheduled today", subtle: "Tooling preventive checks", icon: "▥", status: "normal" },
-      { title: "Estimated downtime risk", value: "2.1 hrs", trend: "P-07 risk window", subtle: "Mitigate before batch", icon: "⚑", status: "warn" }
+      { title: "Press P-07 vibration index", subtle: "Hydraulic stamping station" },
+      { title: "Machine fleet MTBF", subtle: "Plant rolling metric" },
+      { title: "Open PM work orders", subtle: "Tooling preventive checks" },
+      { title: "Estimated downtime risk", subtle: "Mitigate before batch" }
     ]
   },
   "Quality Manager": {
@@ -73,10 +73,10 @@ export const ROLE_PRESETS: Record<ManufacturingRole, RolePreset> = {
     buyingCenterRole: "Technical Evaluator",
     priorityDepartment: "Engineering & R&D",
     kpis: [
-      { title: "First-pass quality yield", value: "97.1%", trend: "↓ 0.6% vs baseline", subtle: "Target: 98.0%", icon: "✓", status: "warn" },
-      { title: "Dimension variance scrap", value: "2.9%", trend: "Code DF-04 stamping", subtle: "Cell 02 tooling wear", icon: "◈", status: "warn" },
-      { title: "Incoming material QC", value: "98.4%", trend: "↑ 0.2% Alloy EN24", subtle: "Batch #882 certified", icon: "▥", status: "normal" },
-      { title: "Open non-conformance reports", value: "3", trend: "1 awaiting vendor RCA", subtle: "M-204 coating spec", icon: "⚑", status: "alert" }
+      { title: "First-pass quality yield", subtle: "Target: 98.0%" },
+      { title: "Dimension variance scrap", subtle: "Cell 02 tooling wear" },
+      { title: "Incoming material QC", subtle: "Batch #882 certified" },
+      { title: "Open non-conformance reports", subtle: "M-204 coating spec" }
     ]
   },
   "Supply Chain Lead": {
@@ -85,10 +85,10 @@ export const ROLE_PRESETS: Record<ManufacturingRole, RolePreset> = {
     buyingCenterRole: "Operational Buyer",
     priorityDepartment: "Supply Chain",
     kpis: [
-      { title: "Alloy M-204 stock cover", value: "36 hrs", trend: "Critical shortage risk", subtle: "Vendor lead time: 3 days", icon: "⇄", status: "alert" },
-      { title: "Supplier on-time delivery", value: "88.6%", trend: "↓ 3.4% Vendor A", subtle: "Last 14 shipments", icon: "▥", status: "warn" },
-      { title: "Expedited air freight cost", value: "Rp 15M", trend: "Air cargo 500 units", subtle: "Protects 2 PO deliveries", icon: "◉", status: "warn" },
-      { title: "At-risk customer orders", value: "2 Orders", trend: "PO-089 & PO-092", subtle: "Delay penalty window", icon: "⚑", status: "alert" }
+      { title: "Alloy M-204 stock cover", subtle: "Vendor lead time: 3 days" },
+      { title: "Supplier on-time delivery", subtle: "Last 14 shipments" },
+      { title: "Expedited air freight cost", subtle: "Protects 2 PO deliveries" },
+      { title: "At-risk customer orders", subtle: "Delay penalty window" }
     ]
   }
 };

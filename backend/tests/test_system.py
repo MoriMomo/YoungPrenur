@@ -165,11 +165,8 @@ TEST_CASES: List[Dict[str, Any]] = [
 ]
 
 def sign_in() -> str:
-    """Returns a session token for the demo account, or "" if sign-in fails."""
-    status, data, _, _ = run_http_request(
-        f"{API_BASE}/api/v1/auth/login", "POST", {"email": TEST_EMAIL, "password": TEST_PASSWORD}
-    )
-    return data.get("token", "") if status == 200 and data else ""
+    """Returns a Supabase bearer token from MDIP_TEST_TOKEN env, or "" if unset."""
+    return os.environ.get("MDIP_TEST_TOKEN", "").strip()
 
 
 def run_http_request(url, method="GET", body=None, token=""):

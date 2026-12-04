@@ -18,9 +18,8 @@ from typing import Any, Deque, Dict, List, Optional
 
 from fastapi import Header, HTTPException, Request
 
-import database
+from app.config import PLANT_ROLES
 from app.supabase_auth import supabase_user
-from app import firebase_auth
 
 PRODUCTION = os.environ.get("VERCEL_ENV") == "production" or os.environ.get("MDIP_ENV", "").lower() == "production"
 
@@ -42,12 +41,8 @@ def cors_origins() -> List[str]:
 
 def require_user(
     authorization: Optional[str] = Header(None),
-    x_mdip_role: Optional[str] = Header(None),
 ) -> Dict[str, Any]:
-    """FastAPI dependency: the signed-in user from `Authorization: Bearer <token>`, else 401.
-
-    Accepts an MDIP session token or a Firebase ID token for FIREBASE_PROJECT_ID.
-    """
+    """FastAPI dependency: the signed-in user from `Authorization: Bearer <token>`, else 401."""
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(
             status_code=401,
@@ -55,11 +50,8 @@ def require_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     token = authorization.split(" ", 1)[1].strip()
-    user = database.verify_session_token(token) or supabase_user(token)
+    user = supabase_user(token)
     if not user:
-        claims = firebase_auth.verify_id_token(token)
-        if claims:
-            return {**firebase_auth.user_from_claims(claims, x_mdip_role), "firebase_uid": claims["sub"]}
         raise HTTPException(
             status_code=401,
             detail="Your session has expired. Please sign in again.",
@@ -85,7 +77,7 @@ def decision_reviewer(user: Dict[str, Any]) -> tuple[str, str]:
     except ValueError:
         grants = {}
     role = grants.get(identity) if isinstance(grants, dict) else None
-    if isinstance(role, str) and role in firebase_auth.PLANT_ROLES:
+    if isinstance(role, str) and role in PLANT_ROLES:
         return identity, role
     if not PRODUCTION and not os.environ.get("MDIP_DECISION_REVIEWERS"):
         return identity, user["role"]
@@ -145,7 +137,5 @@ class RateLimiter:
                 self._events.pop(key, None)
 
 
-# Failed sign-ins per IP+email, account creation per IP, anonymous inspections per IP.
-login_failures = RateLimiter(max_events=5, window_seconds=600)
-registrations = RateLimiter(max_events=5, window_seconds=3600)
+# Anonymous inspections per IP.
 inspections = RateLimiter(max_events=20, window_seconds=600)

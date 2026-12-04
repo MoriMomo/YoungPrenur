@@ -3,161 +3,9 @@
   "info": {
     "title": "MDIP Manufacturing Decision Intelligence Platform API",
     "description": "Backend API serving SQLite-persisted IRoom System Connectors, CPM Scheduler, XGBoost Delay-Risk + SHAP + Monte Carlo Engine, and Grounded Copilot RAG.",
-    "version": "1.2.0"
+    "version": "1.3.0"
   },
   "paths": {
-    "/api/v1/auth/register": {
-      "post": {
-        "summary": "Register User",
-        "operationId": "register_user_api_v1_auth_register_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterPayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/login": {
-      "post": {
-        "summary": "Login User",
-        "operationId": "login_user_api_v1_auth_login_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LoginPayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/me": {
-      "get": {
-        "summary": "Current User",
-        "operationId": "current_user_api_v1_auth_me_get",
-        "parameters": [
-          {
-            "name": "authorization",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Authorization"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/auth/google": {
-      "post": {
-        "summary": "Google Login",
-        "operationId": "google_login_api_v1_auth_google_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GoogleAuthPayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/health": {
       "get": {
         "summary": "Health Check",
@@ -207,90 +55,16 @@
         }
       }
     },
-    "/api/scheduler/upload": {
+    "/api/v1/scheduler/inspect": {
       "post": {
-        "summary": "Parse Schedule",
-        "operationId": "parse_schedule_api_scheduler_upload_post",
+        "summary": "Inspect Schedule",
+        "description": "Score an uploaded schedule without storing it. Table formats only, 2 MB max, rate-limited per IP.",
+        "operationId": "inspect_schedule_api_v1_scheduler_inspect_post",
         "requestBody": {
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_parse_schedule_api_scheduler_upload_post"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/risks/evaluate": {
-      "post": {
-        "summary": "Evaluate Delay Risk",
-        "operationId": "evaluate_delay_risk_api_risks_evaluate_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "items": {
-                  "$ref": "#/components/schemas/TaskItem"
-                },
-                "type": "array",
-                "title": "Tasks"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/copilot/ask": {
-      "post": {
-        "summary": "Ask Copilot",
-        "operationId": "ask_copilot_api_copilot_ask_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CopilotQuery"
+                "$ref": "#/components/schemas/Body_inspect_schedule_api_v1_scheduler_inspect_post"
               }
             }
           },
@@ -322,12 +96,40 @@
       "get": {
         "summary": "Get Iroom Materials",
         "operationId": "get_iroom_materials_api_v1_iroom_materials_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -337,13 +139,42 @@
     "/api/v1/iroom/progress": {
       "get": {
         "summary": "Get Iroom Progress",
+        "description": "User-uploaded schedule project row plus this user's own progress records.",
         "operationId": "get_iroom_progress_api_v1_iroom_progress_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -354,12 +185,40 @@
       "get": {
         "summary": "Get Iroom Drawings",
         "operationId": "get_iroom_drawings_api_v1_iroom_drawings_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -370,12 +229,40 @@
       "get": {
         "summary": "Get Iroom Quotations",
         "operationId": "get_iroom_quotations_api_v1_iroom_quotations_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -386,12 +273,130 @@
       "get": {
         "summary": "Get Iroom Operations",
         "operationId": "get_iroom_operations_api_v1_iroom_operations_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/iroom/load-sample": {
+      "post": {
+        "summary": "Load Sample Iroom",
+        "description": "Explicitly load the sample IRoom stream records into this user's workspace.",
+        "operationId": "load_sample_iroom_api_v1_iroom_load_sample_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/iroom": {
+      "delete": {
+        "summary": "Clear Iroom",
+        "description": "Clear all IRoom stream records in this user's workspace back to blank.",
+        "operationId": "clear_iroom_api_v1_iroom_delete",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -401,7 +406,7 @@
     "/api/v1/iroom/{stream}": {
       "post": {
         "summary": "Ingest Iroom Stream",
-        "description": "Ingest live IRoom JSON telemetry records into SQLite.",
+        "description": "Ingest user-scoped IRoom JSON telemetry records into SQLite/Supabase.",
         "operationId": "ingest_iroom_stream_api_v1_iroom__stream__post",
         "parameters": [
           {
@@ -426,6 +431,22 @@
               "title": "Replace"
             },
             "description": "Replace existing stream records instead of upserting"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
           }
         ],
         "requestBody": {
@@ -464,167 +485,44 @@
         }
       }
     },
-    "/api/v1/iroom/overview": {
-      "get": {
-        "summary": "Get Iroom Overview",
-        "operationId": "get_iroom_overview_api_v1_iroom_overview_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/analytics/performance": {
-      "get": {
-        "summary": "Get Performance Metric",
-        "operationId": "get_performance_metric_api_v1_analytics_performance_get",
-        "parameters": [
-          {
-            "name": "metric",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "output",
-                "oee",
-                "downtime"
-              ],
-              "default": "output",
-              "title": "Metric"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/dashboard/lines": {
-      "get": {
-        "summary": "Get Production Lines",
-        "operationId": "get_production_lines_api_v1_dashboard_lines_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/dashboard/overview": {
-      "get": {
-        "summary": "Get Overview",
-        "operationId": "get_overview_api_v1_dashboard_overview_get",
-        "parameters": [
-          {
-            "name": "role",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "Operations Manager",
-              "title": "Role"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/dashboard/export": {
-      "get": {
-        "summary": "Export Summary",
-        "operationId": "export_summary_api_v1_dashboard_export_get",
-        "parameters": [
-          {
-            "name": "role",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "default": "Operations Manager",
-              "title": "Role"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/scheduler/wbs": {
       "get": {
         "summary": "Get Wbs Schedule",
         "operationId": "get_wbs_schedule_api_v1_scheduler_wbs_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -634,8 +532,42 @@
     "/api/v1/scheduler/upload": {
       "post": {
         "summary": "Upload Scheduler V1",
-        "description": "Parse uploaded CSV/XLSX schedule (or reload baseline CSV file), persist to SQLite, run CPM + XGBoost.",
+        "description": "Parse the user's CSV/XLSX/Word/PDF schedule (no file = back to the plant baseline) and score it.\n\nThe result becomes this user's own schedule; other users keep theirs.",
         "operationId": "upload_scheduler_v1_api_v1_scheduler_upload_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mdip-deployment",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mdip-Deployment"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -671,12 +603,40 @@
       "get": {
         "summary": "Get Delay Prediction",
         "operationId": "get_delay_prediction_api_v1_risks_prediction_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -687,12 +647,40 @@
       "get": {
         "summary": "Get Decisions",
         "operationId": "get_decisions_api_v1_risks_decisions_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -719,22 +707,6 @@
                 }
               ],
               "title": "Authorization"
-            }
-          },
-          {
-            "name": "x-mdip-role",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Mdip-Role"
             }
           }
         ],
@@ -790,9 +762,37 @@
               ],
               "title": "Authorization"
             }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
           },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge/docs": {
+      "get": {
+        "summary": "Get Knowledge Docs",
+        "operationId": "get_knowledge_docs_api_v1_knowledge_docs_get",
+        "parameters": [
           {
-            "name": "x-mdip-role",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -804,10 +804,393 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Mdip-Role"
+              "title": "Authorization"
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Clear Knowledge Docs",
+        "description": "Clear all SOP documents in this user's workspace back to blank.",
+        "operationId": "clear_knowledge_docs_api_v1_knowledge_docs_delete",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/copilot/status": {
+      "get": {
+        "summary": "Copilot Status",
+        "operationId": "copilot_status_api_v1_copilot_status_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge/ingest": {
+      "post": {
+        "summary": "Ingest Knowledge Doc",
+        "description": "Add or update a user-scoped SOP clause in the RAG index.",
+        "operationId": "ingest_knowledge_doc_api_v1_knowledge_ingest_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SopDocumentPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge/ingest-batch": {
+      "post": {
+        "summary": "Ingest Knowledge Batch",
+        "description": "Save the confirmed clauses of an uploaded SOP, one row per clause.",
+        "operationId": "ingest_knowledge_batch_api_v1_knowledge_ingest_batch_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SopDocumentPayload"
+                },
+                "minItems": 1,
+                "maxItems": 100,
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge/load-sample": {
+      "post": {
+        "summary": "Load Sample Knowledge",
+        "description": "Explicitly load the sample plant SOPs into this user's workspace.",
+        "operationId": "load_sample_knowledge_api_v1_knowledge_load_sample_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/copilot/chat": {
+      "post": {
+        "summary": "Copilot Chat",
+        "operationId": "copilot_chat_api_v1_copilot_chat_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "x-mdip-deployment",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Mdip-Deployment"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopilotQuery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/files/extract": {
+      "post": {
+        "summary": "Extract File",
+        "description": "Read the file and return a draft; nothing is saved until the user confirms it elsewhere.",
+        "operationId": "extract_file_api_v1_files_extract_post",
+        "parameters": [
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 32,
+              "title": "Purpose"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_extract_file_api_v1_files_extract_post"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -918,116 +1301,37 @@
           }
         }
       }
-    },
-    "/api/v1/knowledge/docs": {
-      "get": {
-        "summary": "Get Knowledge Docs",
-        "operationId": "get_knowledge_docs_api_v1_knowledge_docs_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/knowledge/ingest": {
-      "post": {
-        "summary": "Ingest Knowledge Doc",
-        "description": "Add or update an SOP document in the SQLite RAG index.",
-        "operationId": "ingest_knowledge_doc_api_v1_knowledge_ingest_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SopDocumentPayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/copilot/chat": {
-      "post": {
-        "summary": "Copilot Chat",
-        "operationId": "copilot_chat_api_v1_copilot_chat_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CopilotQuery"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
     "schemas": {
-      "Body_parse_schedule_api_scheduler_upload_post": {
+      "Body_extract_file_api_v1_files_extract_post": {
         "properties": {
           "file": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "binary"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "format": "binary",
             "title": "File"
           }
         },
         "type": "object",
-        "title": "Body_parse_schedule_api_scheduler_upload_post"
+        "required": [
+          "file"
+        ],
+        "title": "Body_extract_file_api_v1_files_extract_post"
+      },
+      "Body_inspect_schedule_api_v1_scheduler_inspect_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_inspect_schedule_api_v1_scheduler_inspect_post"
       },
       "Body_retrain_ml_models_api_v1_ml_retrain_post": {
         "properties": {
@@ -1064,6 +1368,24 @@
         },
         "type": "object",
         "title": "Body_upload_scheduler_v1_api_v1_scheduler_upload_post"
+      },
+      "CopilotHistoryItem": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "text"
+        ],
+        "title": "CopilotHistoryItem"
       },
       "CopilotQuery": {
         "properties": {
@@ -1112,16 +1434,13 @@
             ],
             "title": "Active Role"
           },
-          "context_module": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Context Module"
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/CopilotHistoryItem"
+            },
+            "type": "array",
+            "title": "History",
+            "default": []
           }
         },
         "type": "object",
@@ -1165,24 +1484,6 @@
         ],
         "title": "FlagActionPayload"
       },
-      "GoogleAuthPayload": {
-        "properties": {
-          "id_token": {
-            "type": "string",
-            "title": "Id Token"
-          },
-          "role": {
-            "type": "string",
-            "title": "Role",
-            "default": "Operations Manager"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id_token"
-        ],
-        "title": "GoogleAuthPayload"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1196,64 +1497,24 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
-      "LoginPayload": {
-        "properties": {
-          "email": {
-            "type": "string",
-            "title": "Email"
-          },
-          "password": {
-            "type": "string",
-            "title": "Password"
-          }
-        },
-        "type": "object",
-        "required": [
-          "email",
-          "password"
-        ],
-        "title": "LoginPayload"
-      },
-      "RegisterPayload": {
-        "properties": {
-          "email": {
-            "type": "string",
-            "title": "Email"
-          },
-          "password": {
-            "type": "string",
-            "title": "Password"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "role": {
-            "type": "string",
-            "title": "Role",
-            "default": "Operations Manager"
-          }
-        },
-        "type": "object",
-        "required": [
-          "email",
-          "password",
-          "name"
-        ],
-        "title": "RegisterPayload"
-      },
       "SopDocumentPayload": {
         "properties": {
           "doc_code": {
             "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
             "title": "Doc Code"
           },
           "title": {
             "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Title"
           },
           "clause": {
             "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
             "title": "Clause"
           },
           "keywords": {
@@ -1261,11 +1522,14 @@
               "type": "string"
             },
             "type": "array",
+            "maxItems": 20,
             "title": "Keywords",
             "default": []
           },
           "excerpt": {
             "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
             "title": "Excerpt"
           }
         },
@@ -1277,97 +1541,6 @@
           "excerpt"
         ],
         "title": "SopDocumentPayload"
-      },
-      "TaskItem": {
-        "properties": {
-          "task_id": {
-            "type": "string",
-            "title": "Task Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "planned_days": {
-            "type": "integer",
-            "title": "Planned Days"
-          },
-          "upstream_slip_days": {
-            "type": "integer",
-            "title": "Upstream Slip Days"
-          },
-          "external_vendor": {
-            "type": "boolean",
-            "title": "External Vendor"
-          },
-          "actual_days": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Actual Days"
-          },
-          "float_days": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Float Days",
-            "default": 0
-          },
-          "work_center": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Work Center",
-            "default": ""
-          },
-          "resource_utilization": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Resource Utilization"
-          },
-          "drawing_revisions": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Drawing Revisions",
-            "default": 0
-          }
-        },
-        "type": "object",
-        "required": [
-          "task_id",
-          "name",
-          "planned_days",
-          "upstream_slip_days",
-          "external_vendor"
-        ],
-        "title": "TaskItem"
       },
       "ValidationError": {
         "properties": {

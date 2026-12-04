@@ -7,7 +7,6 @@ interface BackendDecisionAction {
   id: string;
   title: string;
   urgency: string;
-  urgency_badge: string;
   department: string;
   confidence: number;
   description: string;
@@ -17,7 +16,6 @@ interface BackendDecisionAction {
   source_doc: string;
   flagged: boolean;
   status?: "pending" | "authorized" | "overridden";
-  override_reason?: string | null;
   checklist?: string[];
 }
 
@@ -26,11 +24,6 @@ function normalizeUrgency(urgency: string): DecisionAction["urgency"] {
   if (low.includes("urgent") || low.includes("kritis")) return "Urgent";
   if (low.includes("high") || low.includes("tinggi")) return "High";
   return "Medium";
-}
-
-function normalizeUrgencyBadge(badge: string): DecisionAction["urgencyBadge"] {
-  const low = badge.toLowerCase();
-  return low === "red" || low === "critical" ? "red" : "warn";
 }
 
 /**
@@ -48,7 +41,6 @@ export async function fetchDecisionActions(): Promise<DecisionAction[]> {
         id: d.id,
         title: d.title,
         urgency: normalizeUrgency(d.urgency),
-        urgencyBadge: normalizeUrgencyBadge(d.urgency_badge),
         department: d.department,
         confidence: d.confidence,
         description: d.description,
@@ -59,7 +51,6 @@ export async function fetchDecisionActions(): Promise<DecisionAction[]> {
         flagged: d.flagged,
         status: d.status || (d.flagged ? "authorized" : "pending"),
         checklist: d.checklist,
-        overrideReason: d.override_reason ?? undefined,
       }));
     }
   } catch {

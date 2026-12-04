@@ -43,14 +43,6 @@ def reload_models() -> Dict[str, Any]:
     return _models()[2]
 
 
-def models_available() -> bool:
-    try:
-        _models()
-        return True
-    except Exception:
-        return False
-
-
 COMPLETED_WORDS = ("completed", "complete", "done", "closed", "finished", "selesai")
 
 

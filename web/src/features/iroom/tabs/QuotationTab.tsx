@@ -6,7 +6,7 @@ import { QuotationPoItem } from "@/types";
 import { IRoomTable } from "../IRoomTable";
 import { useT } from "@/lib/i18n";
 
-export interface QuotationTabProps {
+interface QuotationTabProps {
   searchQuery: string;
   handleInspectWithAI: (entityName: string, detail: string) => void;
   quotations: QuotationPoItem[];

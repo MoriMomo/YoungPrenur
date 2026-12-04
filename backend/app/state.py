@@ -116,10 +116,6 @@ def re_score_all() -> None:
         set_analysis(uid, _re_score(analysis))
 
 
-def risk_headline(analysis: Dict[str, Any]) -> str:
-    return f"{analysis['overall_delay_probability']:.1f}% (+{analysis['estimated_project_slippage_days']:.1f}d)"
-
-
 def uploaded_project_row(analysis: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """An IRoom progress row describing the user's uploaded schedule (None for the baseline)."""
     if analysis.get("source") != "upload":

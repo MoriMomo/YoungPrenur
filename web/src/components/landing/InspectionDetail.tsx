@@ -23,10 +23,10 @@ function drawerCopy(row: InspectionRow, t: T): DrawerCopy {
   const pct = row.risk === null ? 0 : Math.round(row.risk * 100);
   const overrun = Math.max(0, row.forecast - row.planned);
   const upstream = row.upstreamSlip ?? 0;
-  const wc = row.workCenter || t("the assigned work center", "work center yang ditugaskan");
+  const wc = row.workCenter || t("the assigned work station", "stasiun kerja yang ditugaskan");
   const d = t("d", "h");
   const onPlan = t(`Duration on plan (${row.planned} d → ${row.forecast} d)`, `Durasi sesuai rencana (${row.planned} h → ${row.forecast} h)`);
-  const shap = t("Ranked by SHAP impact, most influential first", "Diurutkan menurut dampak SHAP, paling berpengaruh dulu");
+  const shap = t("Biggest reason first", "Alasan terbesar di urutan pertama");
   const scheduler = "/dashboard/scheduler";
 
   if (row.done) {
@@ -38,64 +38,64 @@ function drawerCopy(row: InspectionRow, t: T): DrawerCopy {
           ? t(`Finished +${overrun} d over plan (${row.planned} d → ${row.forecast} d)`, `Selesai +${overrun} h melebihi rencana (${row.planned} h → ${row.forecast} h)`)
           : t(`Finished on plan (${row.planned} d)`, `Selesai sesuai rencana (${row.planned} h)`),
       next: t(
-        "The actual duration is fixed in every Monte Carlo run, so any variance still carries into the tasks downstream. The decisions around it stay in the audit log.",
-        "Durasi aktualnya tetap di setiap simulasi Monte Carlo, jadi selisihnya tetap terbawa ke tugas hilir. Keputusan terkait tetap tersimpan di log audit."
+        "Its actual duration is used in every simulation, so any extra time still pushes the tasks after it. The decisions around it stay in the audit log.",
+        "Durasi aktualnya dipakai di setiap simulasi, jadi kelebihan waktunya tetap mendorong tugas sesudahnya. Keputusan terkait tetap tersimpan di log audit."
       ),
       cta: { label: t("View audit trail", "Lihat jejak audit"), href: "/dashboard" },
     };
   }
   if (tone === "hold") {
     return {
-      heading: t(`Primary risk drivers · ${pct}%`, `Pemicu risiko utama · ${pct}%`),
+      heading: t(`Main reasons for the risk · ${pct}%`, `Alasan utama risiko · ${pct}%`),
       footnote: shap,
       note: null,
       next:
         overrun > 0
           ? t(
-              `Supervisor sign-off required. Confirm whether ${wc} can recover +${overrun} d through re-sequencing or overtime, or approve a revised baseline.`,
-              `Perlu pengesahan supervisor. Pastikan apakah ${wc} bisa mengejar +${overrun} ${d} lewat pengurutan ulang atau lembur, atau setujui baseline baru.`
+              `A supervisor needs to sign off. Check whether ${wc} can win back +${overrun} d by reordering work or overtime, or approve a new schedule.`,
+              `Perlu persetujuan supervisor. Pastikan apakah ${wc} bisa mengejar +${overrun} ${d} lewat urutan kerja baru atau lembur, atau setujui jadwal baru.`
             )
           : upstream > 0
             ? t(
-                `Escalated by +${upstream} d of upstream slippage. Hold the ${wc} release or compress the predecessor handoff before the work cell stalls.`,
-                `Naik karena kemunduran hulu +${upstream} ${d}. Tahan rilis ${wc} atau percepat serah terima pendahulu sebelum sel kerja berhenti.`
+                `Pushed +${upstream} d late by earlier tasks. Hold the ${wc} start or speed up the handover from the task before it, before work stops.`,
+                `Terdorong +${upstream} ${d} oleh tugas sebelumnya. Tahan mulainya ${wc} atau percepat serah terima dari tugas sebelumnya, sebelum pekerjaan berhenti.`
               )
             : t(
-                `Supervisor sign-off required. Review ${wc} capacity and the predecessor handoff before the next shift update.`,
-                `Perlu pengesahan supervisor. Tinjau kapasitas ${wc} dan serah terima pendahulu sebelum pembaruan shift berikutnya.`
+                `A supervisor needs to sign off. Check ${wc} capacity and the handover from the task before it before the next shift update.`,
+                `Perlu persetujuan supervisor. Periksa kapasitas ${wc} dan serah terima dari tugas sebelumnya sebelum pembaruan shift berikutnya.`
               ),
       cta: { label: t("Review intervention in scheduler", "Tinjau intervensi di penjadwal"), href: scheduler },
     };
   }
   if (tone === "warn") {
     return {
-      heading: t(`Risk drivers to monitor · ${pct}%`, `Pemicu risiko yang dipantau · ${pct}%`),
+      heading: t(`Reasons to watch · ${pct}%`, `Alasan yang perlu dipantau · ${pct}%`),
       footnote: shap,
       note: overrun === 0 ? onPlan : null,
       next: t(
-        `Elevated slip exposure without a confirmed stop. Verify ${wc} capacity and predecessor readiness before the next schedule upload so this does not escalate to hold.`,
-        `Risiko mundur meningkat tanpa penghentian yang pasti. Periksa kapasitas ${wc} dan kesiapan pendahulu sebelum unggahan jadwal berikutnya agar tidak naik menjadi tahan.`
+        `Delay risk is rising, but nothing has stopped yet. Check ${wc} capacity and whether the task before it is ready before the next schedule upload, so this does not become a hold.`,
+        `Risiko terlambat naik, tapi belum ada yang berhenti. Periksa kapasitas ${wc} dan kesiapan tugas sebelumnya sebelum unggahan jadwal berikutnya, agar tidak menjadi tahan.`
       ),
-      cta: { label: t("Inspect buffer in scheduler", "Periksa cadangan di penjadwal"), href: scheduler },
+      cta: { label: t("Check spare time in the scheduler", "Periksa cadangan waktu di penjadwal"), href: scheduler },
     };
   }
   const drivers = row.drivers?.length ?? 0;
   return {
-    heading: drivers > 0 ? t(`Residual risk factors · ${pct}%`, `Faktor risiko tersisa · ${pct}%`) : t(`Low delay risk · ${pct}%`, `Risiko terlambat rendah · ${pct}%`),
+    heading: drivers > 0 ? t(`Small remaining risks · ${pct}%`, `Risiko kecil yang tersisa · ${pct}%`) : t(`Low delay risk · ${pct}%`, `Risiko terlambat rendah · ${pct}%`),
     footnote:
       drivers > 0
-        ? t("Minor contributors below the alert threshold", "Penyumbang kecil di bawah ambang peringatan")
-        : t("No risk drivers above the threshold", "Tidak ada pemicu risiko di atas ambang"),
-    note: overrun === 0 ? onPlan : row.float ? t(`${row.float} d of float available`, `Tersedia float ${row.float} h`) : null,
+        ? t("Too small to raise an alert", "Terlalu kecil untuk memicu peringatan")
+        : t("Nothing large enough to raise an alert", "Tidak ada yang cukup besar untuk memicu peringatan"),
+    note: overrun === 0 ? onPlan : row.float ? t(`${row.float} d of spare time`, `Cadangan waktu ${row.float} h`) : null,
     next:
       row.critical && upstream > 0
         ? t(
-            `Own duration is on track (${row.planned} d), but the start depends on resolving +${upstream} d of upstream slippage. No action on ${wc} yet; it is scored again on the next upload.`,
-            `Durasinya sendiri sesuai jalur (${row.planned} h), tetapi waktu mulainya bergantung pada penyelesaian kemunduran hulu +${upstream} h. Belum perlu tindakan di ${wc}; tugas dinilai ulang pada unggahan berikutnya.`
+            `Its own duration is on plan (${row.planned} d), but it can only start once +${upstream} d of delay in earlier tasks is cleared. No action on ${wc} yet; it is checked again on the next upload.`,
+            `Durasinya sendiri sesuai rencana (${row.planned} h), tetapi baru bisa mulai setelah keterlambatan +${upstream} h di tugas sebelumnya selesai. Belum perlu tindakan di ${wc}; tugas diperiksa ulang pada unggahan berikutnya.`
           )
         : t(
-            "Execution is within plan. It stays on the active schedule and is scored again automatically on the next upload.",
-            "Pelaksanaan sesuai rencana. Tugas tetap di jadwal aktif dan dinilai ulang otomatis pada unggahan berikutnya."
+            "Running to plan. It stays on the active schedule and is checked again automatically on the next upload.",
+            "Berjalan sesuai rencana. Tugas tetap di jadwal aktif dan diperiksa ulang otomatis pada unggahan berikutnya."
           ),
     cta: { label: t("Open in the scheduler", "Buka di penjadwal"), href: scheduler },
   };
@@ -143,28 +143,28 @@ export function InspectionDetail({
             </dd>
           </div>
           <div>
-            <dt>{t("Overrun", "Kelebihan")}</dt>
+            <dt>{t("Extra time", "Tambahan waktu")}</dt>
             <dd className={overrun > 0 ? "font-semibold text-hold" : ""}>{overrun > 0 ? `+${overrun} ${d}` : t("none", "tidak ada")}</dd>
           </div>
           {row.upstreamSlip ? (
             <div>
-              <dt>{t("Pushed by predecessors", "Didorong pendahulu")}</dt>
+              <dt>{t("Pushed by earlier tasks", "Terdorong tugas sebelumnya")}</dt>
               <dd>
                 +{row.upstreamSlip} {d}
               </dd>
             </div>
           ) : null}
           <div>
-            <dt>Float</dt>
+            <dt>{t("Spare time", "Cadangan waktu")}</dt>
             <dd>{row.float === null ? "n/a" : `${row.float} ${d}`}</dd>
           </div>
           <div>
-            <dt>{t("Critical path", "Jalur kritis")}</dt>
+            <dt>{t("Sets the finish date", "Menentukan tanggal selesai")}</dt>
             <dd>{row.critical ? t("yes", "ya") : t("no", "tidak")}</dd>
           </div>
           {row.workCenter && (
             <div>
-              <dt>Work center</dt>
+              <dt>{t("Work station", "Stasiun kerja")}</dt>
               <dd>{t(row.workCenter)}</dd>
             </div>
           )}
@@ -242,8 +242,8 @@ export function InspectionDetail({
         {actionable && onDecide && (
           <p className="mt-2 text-xs text-ink-3">
             {t(
-              "A preview on this page. In the cockpit, each decision is saved to the audit log with your name and role.",
-              "Pratinjau di halaman ini. Di kokpit, setiap keputusan disimpan di log audit beserta nama dan peran Anda."
+              "A preview on this page. In the dashboard, each decision is saved to the audit log with your name and role.",
+              "Pratinjau di halaman ini. Di dasbor, setiap keputusan disimpan di log audit beserta nama dan peran Anda."
             )}
           </p>
         )}

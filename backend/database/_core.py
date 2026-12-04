@@ -10,7 +10,6 @@ import sqlite3
 import threading
 from typing import Any, Dict, Optional
 import urllib.error
-import urllib.parse
 import urllib.request
 
 

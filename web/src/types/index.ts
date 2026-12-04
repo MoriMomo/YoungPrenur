@@ -16,7 +16,6 @@ export interface KpiItem {
   value: string;
   trend: string;
   subtle: string;
-  icon: string;
   status: "normal" | "warn" | "alert";
 }
 
@@ -25,14 +24,13 @@ export interface RolePreset {
   sub: string;
   buyingCenterRole: BuyingCenterRole;
   priorityDepartment: string;
-  kpis: KpiItem[];
+  kpis: { title: string; subtle: string }[];
 }
 
 export interface DecisionAction {
   id: string;
   title: string;
   urgency: "Urgent" | "High" | "Medium";
-  urgencyBadge: "red" | "warn";
   department: string;
   confidence: number;
   description: string;
@@ -42,7 +40,6 @@ export interface DecisionAction {
   sourceDoc: string;
   flagged: boolean;
   status?: "pending" | "authorized" | "overridden";
-  overrideReason?: string;
   checklist?: string[];
 }
 
@@ -59,9 +56,6 @@ export interface AuditLogEntry {
 
 export interface RiskItem {
   id: string;
-  type: "risk" | "opportunity";
-  symbol: string;
-  symbolClass: "warn" | "green";
   title: string;
   desc: string;
   dept: string;
@@ -88,7 +82,7 @@ export interface WbsTask {
   drivers?: string[];
 }
 
-export interface KnowledgeClause {
+interface KnowledgeClause {
   clause: string;
   content: string;
 }

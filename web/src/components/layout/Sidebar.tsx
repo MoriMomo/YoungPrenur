@@ -20,6 +20,7 @@ interface SidebarProps {
   onCloseMobile: () => void;
   pendingActionsCount: number;
   isApiLive: boolean;
+  onSignOut: () => void;
 }
 
 const NAV: { name: [string, string]; href: string; icon: typeof Layers }[] = [
@@ -30,7 +31,7 @@ const NAV: { name: [string, string]; href: string; icon: typeof Layers }[] = [
   { name: ["Copilot", "Copilot"], href: "/dashboard/copilot", icon: MessageSquareText },
 ];
 
-export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile, pendingActionsCount, isApiLive }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile, pendingActionsCount, isApiLive, onSignOut }) => {
   const pathname = usePathname();
   const t = useT();
   const isActive = (href: string) => (href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href));
@@ -106,10 +107,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile, p
             <ArrowLeft className="h-4 w-4" strokeWidth={1.6} />
             <span>{t("Public site", "Situs publik")}</span>
           </Link>
-          <Link href="/login" className="flex h-9 items-center gap-2.5 rounded-md px-3 text-ink-2 hover:bg-sheet-sunk hover:text-ink">
+          <button
+            type="button"
+            onClick={() => {
+              onCloseMobile();
+              onSignOut();
+            }}
+            className="flex h-9 w-full items-center gap-2.5 rounded-md px-3 text-left text-ink-2 hover:bg-sheet-sunk hover:text-ink"
+          >
             <LogOut className="h-4 w-4" strokeWidth={1.6} />
             <span>{t("Switch role or sign out", "Ganti peran atau keluar")}</span>
-          </Link>
+          </button>
         </div>
       </aside>
     </>

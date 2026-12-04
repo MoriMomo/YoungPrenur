@@ -2,7 +2,7 @@
 
 import { API_BASE } from "./client";
 
-export interface MlModelMetrics {
+interface MlModelMetrics {
   n_tasks?: number;
   n_projects?: number;
   roc_auc: number | null;

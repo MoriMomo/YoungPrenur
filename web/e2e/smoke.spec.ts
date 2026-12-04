@@ -17,7 +17,7 @@ async function signIn(page: Page) {
 test("landing page inspects the sample schedule with the live model", async ({ page }) => {
   await page.goto("/");
   const inspection = page.waitForResponse((r) => r.url().includes("/scheduler/inspect"));
-  await page.getByRole("button", { name: /use the sample schedule/i }).click();
+  await page.getByRole("button", { name: /try it with a sample schedule/i }).click();
   expect((await inspection).status()).toBe(200);
 
   await expect(page.getByText(/chance the project misses its due date/i).first()).toBeVisible();

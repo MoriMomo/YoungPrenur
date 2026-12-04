@@ -14,15 +14,13 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import database  # noqa: E402
-from app.api import auth, dashboard, files, iroom, knowledge, legacy, ml, public, risks, scheduler, system  # noqa: E402
+from app.api import files, iroom, knowledge, ml, public, risks, scheduler, system  # noqa: E402
 from app.security import cors_origins, require_user  # noqa: E402
 
 logging.basicConfig(
     level=os.environ.get("MDIP_LOG_LEVEL", "INFO").upper(),
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
-database.assert_auth_configured()
 
 app = FastAPI(
     title="MDIP Manufacturing Decision Intelligence Platform API",
@@ -38,16 +36,16 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins(),
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Admin-Key", "X-MDIP-Deployment", "X-MDIP-Role"],
 )
 
-# Open: sign-in, health, the public model card and the anonymous schedule inspection preview.
-for _module in (auth, system, public):
+# Open: health, the public model card and the anonymous schedule inspection preview.
+for _module in (system, public):
     app.include_router(_module.router)
 
 # Signed-in users only.
-for _module in (legacy, iroom, dashboard, scheduler, risks, knowledge, files):
+for _module in (iroom, scheduler, risks, knowledge, files):
     app.include_router(_module.router, dependencies=[Depends(require_user)])
 
 # Retraining keeps its own admin-key check; the model card inside it is public on purpose.

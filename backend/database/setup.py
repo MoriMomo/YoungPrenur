@@ -4,14 +4,10 @@
 import json
 import sqlite3
 from typing import Any, Dict, Tuple
-import urllib.error
-import urllib.parse
-import urllib.request
 
-from seed_data import INITIAL_IROOM_DATA, INITIAL_SOPS, INITIAL_USERS
+from seed_data import INITIAL_IROOM_DATA, INITIAL_SOPS
 
 from database._core import _connect, _from_jsonb, _now_iso, _sb_request, _supabase_key, log
-from database.accounts import DEFAULT_DEMO_PASSWORD, _hash_password
 
 
 def _seed_supabase_if_empty() -> None:
@@ -63,68 +59,9 @@ def _seed_supabase_if_empty() -> None:
                     prefer="resolution=merge-duplicates,return=minimal",
                 )
 
-        existing_users = _sb_request("GET", "users", query="select=id&limit=1", timeout=3.0)
-        if isinstance(existing_users, list) and len(existing_users) == 0:
-            with _connect() as conn:
-                local_users = conn.execute(
-                    "SELECT id, email, name, role, password_hash, salt, created_at FROM users"
-                ).fetchall()
-            if local_users:
-                _sb_request(
-                    "POST",
-                    "users",
-                    query="on_conflict=email",
-                    body=[dict(r) for r in local_users],
-                    prefer="resolution=merge-duplicates,return=minimal",
-                )
-        _sync_demo_user_emails_to_supabase()
     except Exception:
         # Supabase unreachable or schema not applied yet; local SQLite handles requests cleanly.
         log.warning("Supabase: seeding baseline data failed; SQLite still has it", exc_info=True)
-
-
-def _ensure_demo_users(conn: sqlite3.Connection) -> None:
-    """
-    Make sure every demo persona in seed_data.INITIAL_USERS exists with its current email.
-    Accounts are matched by their fixed id (usr-ops, ...), so an email change in seed_data
-    (e.g. legacy domain -> @mdip.id) updates existing databases in place, keeping the password.
-    """
-    now = _now_iso()
-    for usr in INITIAL_USERS:
-        row = conn.execute("SELECT email FROM users WHERE id = ?", (usr["id"],)).fetchone()
-        if row is None:
-            taken = conn.execute("SELECT 1 FROM users WHERE email = ?", (usr["email"],)).fetchone()
-            if taken:
-                continue
-            pw_hash, salt = _hash_password(DEFAULT_DEMO_PASSWORD)
-            conn.execute(
-                "INSERT INTO users (id, email, name, role, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (usr["id"], usr["email"], usr["name"], usr["role"], pw_hash, salt, now),
-            )
-        elif row[0] != usr["email"]:
-            taken = conn.execute(
-                "SELECT 1 FROM users WHERE email = ? AND id <> ?", (usr["email"], usr["id"])
-            ).fetchone()
-            if not taken:
-                conn.execute("UPDATE users SET email = ? WHERE id = ?", (usr["email"], usr["id"]))
-
-
-def _sync_demo_user_emails_to_supabase() -> None:
-    """Apply demo-persona email changes to Supabase rows that already exist (matched by id)."""
-    for usr in INITIAL_USERS:
-        try:
-            _sb_request(
-                "PATCH",
-                "users",
-                query=f"id=eq.{urllib.parse.quote(usr['id'])}&email=neq.{urllib.parse.quote(usr['email'])}",
-                body={"email": usr["email"]},
-                prefer="return=minimal",
-                timeout=3.0,
-            )
-        except Exception:
-            # Missing row, unique-email clash or Supabase offline: leave that account unchanged.
-            log.warning("Supabase: could not sync a demo user's email", exc_info=True)
-            continue
 
 
 # Sample names used before the seed data was made generic. Databases created earlier still hold
@@ -343,7 +280,6 @@ def init_db() -> None:
                     ),
                 )
 
-        _ensure_demo_users(conn)
         # Uploads used to be written into the shared IRoom progress stream; they are per user now.
         conn.execute("DELETE FROM iroom_records WHERE stream = 'progress' AND record_id = 'prj-active'")
         _refresh_retired_seed_records(conn)

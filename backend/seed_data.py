@@ -1,5 +1,5 @@
 """
-Demo seed data for MDIP: IRoom telemetry streams, SOP knowledge index and demo user accounts.
+Demo seed data for MDIP: IRoom telemetry streams and SOP knowledge index.
 Loaded into SQLite / Supabase by database.init_db() when the tables are empty.
 Edit this file to change what a fresh database starts with.
 """
@@ -225,13 +225,4 @@ INITIAL_SOPS: List[Dict[str, Any]] = [
             "and validated with CMM metrology."
         ),
     },
-]
-
-INITIAL_USERS: List[Dict[str, str]] = [
-    {"id": "usr-ops", "email": "ops.lead@mdip.id", "name": "Budi Santoso", "role": "Operations Manager"},
-    {"id": "usr-plant", "email": "plant.manager@mdip.id", "name": "Hendra Wijaya", "role": "Plant Manager"},
-    {"id": "usr-prod", "email": "production.supervisor@mdip.id", "name": "Agus H.", "role": "Production Supervisor"},
-    {"id": "usr-maint", "email": "maintenance.lead@mdip.id", "name": "Fajar Nugraha", "role": "Maintenance Lead"},
-    {"id": "usr-qa", "email": "quality.manager@mdip.id", "name": "Siti Rahma", "role": "Quality Manager"},
-    {"id": "usr-scm", "email": "supply.chain.lead@mdip.id", "name": "Rina Wijaya", "role": "Supply Chain Lead"},
 ]

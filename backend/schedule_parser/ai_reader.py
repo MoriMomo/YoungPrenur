@@ -199,12 +199,3 @@ def _extract_schedule_with_ai(
         "document_summary": document_summary,
         "tasks": tasks,
     }, None
-
-
-def _extract_schedule_with_gemini(
-    filename: str,
-    pdf_bytes: Optional[bytes] = None,
-    text: str = "",
-) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
-    """Backward-compatible entrypoint delegating to _extract_schedule_with_ai."""
-    return _extract_schedule_with_ai(filename, pdf_bytes=pdf_bytes, text=text)

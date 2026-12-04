@@ -266,7 +266,6 @@ export default function DashboardLayout({
             ...action,
             flagged: true,
             status: nextStatus,
-            overrideReason: decision === "OVERRIDDEN" ? entry.notes : undefined,
           }
         : action;
 
@@ -463,20 +462,14 @@ export default function DashboardLayout({
         userId: currentUser?.id || null,
         userName: currentUser?.name || null,
         selectedRole,
-        setSelectedRole: handleRoleChange,
-        deploymentMode,
-        setDeploymentMode: handleDeploymentModeChange,
         isApiLive,
         copilotStatus,
         showToast,
-        openCopilot: () => setIsChatOpen(true),
         askCopilotWithPrompt,
         actions,
         setActions,
         auditLog,
-        reviewingAction,
         setReviewingAction,
-        handleDecisionReview,
         knowledgeDocs,
         addKnowledgeDoc,
         saveSopClauses,
@@ -501,6 +494,7 @@ export default function DashboardLayout({
           onCloseMobile={() => setIsMobileMenuOpen(false)}
           pendingActionsCount={pendingActionsCount}
           isApiLive={isApiLive}
+          onSignOut={handleSignOut}
         />
 
         <div className="flex-1 flex flex-col min-w-0">

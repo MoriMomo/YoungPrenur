@@ -215,10 +215,6 @@ def _parse_pred_links(raw: Any) -> List[Dict[str, Any]]:
     return links
 
 
-def _parse_predecessors(raw: Any) -> List[str]:
-    return list(dict.fromkeys(link["code"] for link in _parse_pred_links(raw)))
-
-
 def _build_task_dict(
     *,
     code: str,
