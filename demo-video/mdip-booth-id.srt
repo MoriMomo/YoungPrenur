@@ -1,0 +1,55 @@
+1
+00:00:00,200 --> 00:00:06,508
+Jadwal pabrik sering meleset, dan baru ketahuan saat sudah terlambat.
+
+2
+00:00:06,908 --> 00:00:13,446
+MDIP membaca jadwal kerja pabrik dari Excel, MS Project, atau Primavera.
+
+3
+00:00:13,446 --> 00:00:18,446
+Lalu menandai tugas mana yang kemungkinan terlambat.
+
+4
+00:00:18,848 --> 00:00:24,540
+Caranya tiga langkah: unggah jadwal, MDIP menandai risikonya,
+
+5
+00:00:24,540 --> 00:00:28,002
+lalu supervisor yang memutuskan.
+
+6
+00:00:28,401 --> 00:00:31,401
+Klik tugas berlabel TAHAN.
+
+7
+00:00:31,401 --> 00:00:38,863
+MDIP menjelaskan alasannya: lebih lama dari rencana, dan terdorong tugas sebelumnya.
+
+8
+00:00:39,263 --> 00:00:43,955
+Ia menunjukkan aturan pabrik (SOP) yang berlaku.
+
+9
+00:00:43,955 --> 00:00:49,725
+Keputusan tetap di tangan manusia: supervisor menekan Setujui.
+
+10
+00:00:50,124 --> 00:00:57,739
+Coba dengan jadwal contoh: setiap tugas langsung mendapat persentase risiko terlambat.
+
+11
+00:00:57,739 --> 00:01:01,970
+Modelnya sudah diuji pada 51 proyek nyata.
+
+12
+00:01:02,371 --> 00:01:08,140
+Garis waktu menunjukkan tugas yang menentukan tanggal selesai.
+
+13
+00:01:08,140 --> 00:01:12,140
+Batang merah adalah tugas yang ditahan.
+
+14
+00:01:12,541 --> 00:01:17,387
+Mulai dengan pilot 30 hari pada satu jadwal nyata.

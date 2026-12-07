@@ -39,6 +39,14 @@ def cors_origins() -> List[str]:
     return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
 
 
+def cors_origin_regex() -> Optional[str]:
+    """Optional regex for preview deployment origins (override with MDIP_CORS_ORIGIN_REGEX)."""
+    raw = os.environ.get("MDIP_CORS_ORIGIN_REGEX", "").strip()
+    if raw:
+        return raw
+    return r"^https://mdip(?:-[a-z0-9-]+)?-k3n7s-projects\.vercel\.app$"
+
+
 def require_user(
     authorization: Optional[str] = Header(None),
 ) -> Dict[str, Any]:

@@ -288,9 +288,15 @@ class TestCors(SecurityTestBase):
         )
 
     def test_listed_origin_is_allowed(self):
-        res = self._preflight("http://localhost:3000")
-        self.assertEqual(res.status_code, 200)
-        self.assertEqual(res.headers.get("access-control-allow-origin"), "http://localhost:3000")
+        for origin in (
+            "http://localhost:3000",
+            "https://mdip-k3n7s-projects.vercel.app",
+            "https://mdip-abc123-k3n7s-projects.vercel.app",
+        ):
+            with self.subTest(origin=origin):
+                res = self._preflight(origin)
+                self.assertEqual(res.status_code, 200)
+                self.assertEqual(res.headers.get("access-control-allow-origin"), origin)
 
     def test_unlisted_origin_is_refused(self):
         res = self._preflight("https://evil.example")

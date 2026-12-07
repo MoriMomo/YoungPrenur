@@ -1,0 +1,35 @@
+1
+00:00:00,350 --> 00:00:06,920
+This is MDIP: manufacturing decision intelligence for project-based plants.
+
+2
+00:00:07,822 --> 00:00:21,142
+Plants plan tooling and production in MS Project, Primavera, or Excel. MDIP reads those schedules, and shows which tasks will slip, before the work cell stalls.
+
+3
+00:00:22,042 --> 00:00:33,552
+Open a task on hold, and MDIP explains why: the forecast overrun, the slip pushed from upstream tasks, and its place on the critical path.
+
+4
+00:00:34,453 --> 00:00:44,083
+It cites the plant procedure that applies, and a named supervisor authorizes or overrides the fix. Every decision is logged.
+
+5
+00:00:44,983 --> 00:00:56,383
+Let's try it with a sample schedule. Every task gets a delay-risk score from a machine learning model, validated on fifty-one real projects it had never seen.
+
+6
+00:00:57,284 --> 00:01:06,664
+Here is the same schedule on a critical-path timeline. Two thousand Monte Carlo runs turn task risk into project risk.
+
+7
+00:01:07,564 --> 00:01:14,614
+It is built for Indonesian plants, so the whole app switches between English and Bahasa Indonesia.
+
+8
+00:01:15,515 --> 00:01:24,925
+Every plan starts with a thirty-day pilot on one live schedule, and scales to multi-site deployments, in the cloud or on-premise.
+
+9
+00:01:25,825 --> 00:01:32,375
+MDIP. Know which tasks will slip, before the work cell stalls.

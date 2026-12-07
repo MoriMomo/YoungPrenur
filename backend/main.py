@@ -15,7 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from app.api import files, iroom, knowledge, ml, public, risks, scheduler, system  # noqa: E402
-from app.security import cors_origins, require_user  # noqa: E402
+from app.security import cors_origin_regex, cors_origins, require_user  # noqa: E402
 
 logging.basicConfig(
     level=os.environ.get("MDIP_LOG_LEVEL", "INFO").upper(),
@@ -35,6 +35,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins(),
+    allow_origin_regex=cors_origin_regex(),
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-Admin-Key", "X-MDIP-Deployment", "X-MDIP-Role"],
