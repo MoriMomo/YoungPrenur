@@ -2,9 +2,12 @@
 
 import io
 import re
+import zipfile
 from typing import Any, Dict, List, Optional, Tuple
-import xml.etree.ElementTree as ET
+from xml.etree.ElementTree import Element
 
+import defusedxml.ElementTree as ET
+from defusedxml import DefusedXmlException
 import pandas as pd
 
 from schedule_parser.base import (
@@ -274,14 +277,14 @@ def _read_msp_xml_tables(content: bytes) -> pd.DataFrame:
     """Parse MS Project XML <Task> elements into a normalized DataFrame."""
     try:
         root = ET.fromstring(content)
-    except ET.ParseError as exc:
+    except (ET.ParseError, DefusedXmlException) as exc:
         raise ScheduleParseError(f"Invalid MS Project XML file: {exc}") from exc
 
     task_elems = [el for el in root.iter() if _local_tag(el.tag) == "Task"]
     if not task_elems:
         raise ScheduleParseError("No <Task> elements found in MS Project XML file.")
 
-    def _child_text(parent: ET.Element, name: str) -> str:
+    def _child_text(parent: Element, name: str) -> str:
         for ch in parent:
             if _local_tag(ch.tag) == name and ch.text:
                 return ch.text.strip()
@@ -364,6 +367,14 @@ def _score_header_row(values: List[Any]) -> Tuple[bool, int]:
 
 def _read_excel_best_sheet(content: bytes, max_header_scan: int = 15) -> pd.DataFrame:
     """Scan all sheets and first `max_header_scan` rows to find the real schedule header row."""
+    if content.startswith(b"PK\x03\x04"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as zf:
+                infos = zf.infolist()
+                if len(infos) > 200 or sum(info.file_size for info in infos) > 40 * 1024 * 1024:
+                    raise ScheduleParseError("Workbook expands to more than 40 MB when unpacked.")
+        except zipfile.BadZipFile as exc:
+            raise ScheduleParseError("Invalid Excel workbook archive.") from exc
     sheets: Dict[str, pd.DataFrame] = pd.read_excel(
         io.BytesIO(content),
         sheet_name=None,

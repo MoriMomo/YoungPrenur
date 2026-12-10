@@ -8,7 +8,7 @@ from fastapi import APIRouter, Body, Depends
 import database
 from app import state
 from app.schemas import CopilotQuery, SopDocumentPayload
-from app.security import external_ai_allowed, require_user
+from app.security import copilot_chats, external_ai_allowed, require_user
 from app.services.copilot import _run_grounded_copilot, get_copilot_status
 from seed_data import INITIAL_SOPS
 
@@ -81,6 +81,8 @@ def copilot_chat(
     allow_ai: bool = Depends(external_ai_allowed),
 ):
     ws = _ws(user)
+    copilot_chats.check(ws or "anon")
+    copilot_chats.hit(ws or "anon")
     msg = (payload.message or payload.question or "").strip()
     role = payload.active_role or payload.role or "Operations Manager"
     history = [item.model_dump() for item in payload.history]

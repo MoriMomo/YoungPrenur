@@ -2,15 +2,19 @@
 """
 
 import hmac
+import logging
 import os
 from typing import Optional
 
-from fastapi import APIRouter, File, Header, HTTPException, Query, UploadFile
+from fastapi import APIRouter, File, Header, HTTPException, Query, Request, UploadFile
 
 from app import state
+from app.security import client_ip, ml_retrains
+from app.services.file_intake import IntakeError, read_upload_bytes, validate_schedule_bytes
 from ml.predictor import model_card, reload_models
-from ml.train import ingest_historical_schedule, train_models
 from schedule_parser import ScheduleParseError
+
+log = logging.getLogger("mdip.ml")
 
 router = APIRouter()
 
@@ -32,6 +36,7 @@ def _require_admin_key(provided: Optional[str]) -> None:
 
 @router.post("/api/v1/ml/retrain")
 async def retrain_ml_models(
+    request: Request,
     file: Optional[UploadFile] = File(None),
     project_id: Optional[str] = Query(None, description="Optional unique historical project identifier"),
     x_admin_key: Optional[str] = Header(None),
@@ -42,21 +47,35 @@ async def retrain_ml_models(
     The live (in-progress) schedule is never used as training data: its "actual" days are forecasts.
     """
     _require_admin_key(x_admin_key)
+    ip = client_ip(request)
+    ml_retrains.check(ip)
+    try:
+        from ml.train import ingest_historical_schedule, train_models
+    except ImportError:
+        raise HTTPException(
+            status_code=501,
+            detail="Model retraining is disabled in this serverless runtime; run offline with requirements-dev.txt.",
+        )
+
     if file is None or not file.filename:
         raise HTTPException(
             status_code=422,
             detail="Upload a completed historical schedule (CSV/XLSX with planned and actual durations) to retrain.",
         )
-    content = await file.read()
-    if len(content) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Training schedule file is larger than 5 MB.")
+    try:
+        content = await read_upload_bytes(file, 5 * 1024 * 1024, "Training schedule file")
+        validate_schedule_bytes(content, file.filename, allow_documents=False)
+    except IntakeError as e:
+        raise HTTPException(status_code=e.status, detail=str(e))
+    ml_retrains.hit(ip)
     try:
         df_new = ingest_historical_schedule(content, file.filename, project_id=project_id)
         ingested_rows = len(df_new)
     except ScheduleParseError as e:
         raise HTTPException(status_code=422, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=422, detail=f"Could not ingest training file {file.filename}: {e}")
+    except Exception:
+        log.warning("Could not ingest training file %s", file.filename, exc_info=True)
+        raise HTTPException(status_code=422, detail=f"Could not ingest training file {file.filename}.")
 
     card = train_models()
     reload_models()

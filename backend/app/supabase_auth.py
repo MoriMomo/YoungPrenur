@@ -38,7 +38,7 @@ def supabase_user(token):
     # Only administrators can set app_metadata. Never link identities by email.
     links = claims.get("app_metadata") or {}
     profile = claims.get("user_metadata") or {}
-    role = profile.get("role")
+    role = links.get("role") or profile.get("role")
     return {
         "id": links.get("mdip_user_id") or f"supabase:{uid}",
         "supabase_uid": uid,

@@ -47,6 +47,11 @@ def legacy_rule_score(df: pd.DataFrame) -> np.ndarray:
     return np.minimum(s, 0.98).to_numpy()
 
 
+def _safe_csv_cell(value: Any) -> str:
+    text = str(value or "")
+    return f"'{text}" if text.startswith(("=", "+", "-", "@", "\t", "\r")) else text
+
+
 def ingest_historical_schedule(
     content: bytes,
     filename: str,
@@ -78,9 +83,9 @@ def ingest_historical_schedule(
         realized_slip = round(max(0.0, float(t["actual_days"]) - float(t["planned_days"])), 2)
         row: Dict[str, Any] = {name: f[name] for name in FEATURE_NAMES}
         row.update({
-            "project_id": pid,
-            "code": t["code"],
-            "task": t["task"],
+            "project_id": _safe_csv_cell(pid),
+            "code": _safe_csv_cell(t["code"]),
+            "task": _safe_csv_cell(t["task"]),
             "category": t.get("category", "other"),
             "realized_slip_days": realized_slip,
             "late": int(realized_slip > f["float_days"] + 0.5),

@@ -1,10 +1,11 @@
 """Health and database status endpoints.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 import database
 from app import state
+from app.security import require_user
 
 router = APIRouter()
 
@@ -35,6 +36,12 @@ def api_health_check():
 
 
 @router.get("/api/v1/db/status")
-def get_db_status():
+def get_db_status(user: dict = Depends(require_user)):
     """Report active database persistence engine (Supabase Postgres or local SQLite fallback)."""
-    return database.db_status()
+    raw = database.db_status()
+    return {
+        "active_engine": raw.get("active_engine"),
+        "supabase_configured": raw.get("supabase_key_configured"),
+        "supabase_reachable": raw.get("supabase_connected"),
+        "supabase_project_ref": raw.get("supabase_project_ref"),
+    }

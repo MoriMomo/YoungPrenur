@@ -2,19 +2,25 @@
 """
 
 import io
+import logging
 import re
-import xml.etree.ElementTree as ET
 import zipfile
 from typing import Any, Dict, List, Tuple
+from xml.etree.ElementTree import Element
+
+import defusedxml.ElementTree as ET
+from defusedxml import DefusedXmlException
 
 from schedule_parser.base import ScheduleParseError, _DURATION_RE, _build_task_dict, _map_columns, _parse_duration_days
 from schedule_parser.tables import _table_rows_to_tasks
 
 
 _WORD_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+MAX_PDF_PAGES = 100
+log = logging.getLogger("mdip.documents")
 
 
-def _paragraph_text(elem: ET.Element) -> str:
+def _paragraph_text(elem: Element) -> str:
     parts: List[str] = []
     for node in elem.iter():
         if node.tag == f"{_WORD_NS}t" and node.text:
@@ -52,7 +58,7 @@ def _extract_docx(content: bytes, filename: str) -> Tuple[List[List[List[str]]],
                 raise ScheduleParseError(f"{filename} expands to more than 40 MB when unpacked.")
             xml_bytes = zf.read("word/document.xml")
         root = ET.fromstring(xml_bytes)
-    except (zipfile.BadZipFile, KeyError, ET.ParseError, OSError) as exc:
+    except (zipfile.BadZipFile, KeyError, ET.ParseError, DefusedXmlException, OSError) as exc:
         raise ScheduleParseError(f"Could not read Word document {filename}.") from exc
 
     body = root.find(f"{_WORD_NS}body")
@@ -62,7 +68,7 @@ def _extract_docx(content: bytes, filename: str) -> Tuple[List[List[List[str]]],
     tables: List[List[List[str]]] = []
     text_lines: List[str] = []
 
-    def _collect_table(tbl_elem: ET.Element) -> None:
+    def _collect_table(tbl_elem: Element) -> None:
         table_rows: List[List[str]] = []
         for tr in tbl_elem.findall(f"{_WORD_NS}tr"):
             row_cells: List[str] = []
@@ -104,10 +110,15 @@ def _extract_pdf_text(content: bytes, filename: str) -> str:
 
     try:
         reader = PdfReader(io.BytesIO(content))
+        if len(reader.pages) > MAX_PDF_PAGES:
+            raise ScheduleParseError(f"PDF exceeds the {MAX_PDF_PAGES}-page limit.")
         pages = [(page.extract_text() or "").strip() for page in reader.pages]
         return "\n".join(p for p in pages if p)
+    except ScheduleParseError:
+        raise
     except Exception as exc:
-        raise ScheduleParseError(f"Could not read PDF {filename}: {exc}") from exc
+        log.warning("Failed to read PDF %s", filename, exc_info=True)
+        raise ScheduleParseError(f"Could not read PDF {filename}.") from exc
 
 
 def _split_delimited_line(line: str, mode: str) -> List[str]:

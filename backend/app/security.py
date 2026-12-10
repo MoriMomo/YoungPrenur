@@ -42,9 +42,7 @@ def cors_origins() -> List[str]:
 def cors_origin_regex() -> Optional[str]:
     """Optional regex for preview deployment origins (override with MDIP_CORS_ORIGIN_REGEX)."""
     raw = os.environ.get("MDIP_CORS_ORIGIN_REGEX", "").strip()
-    if raw:
-        return raw
-    return r"^https://mdip(?:-[a-z0-9-]+)?-k3n7s-projects\.vercel\.app$"
+    return raw or None
 
 
 def require_user(
@@ -145,5 +143,10 @@ class RateLimiter:
                 self._events.pop(key, None)
 
 
-# Anonymous inspections per IP.
+# Per-IP / per-user rate limiters.
 inspections = RateLimiter(max_events=20, window_seconds=600)
+copilot_chats = RateLimiter(max_events=30, window_seconds=600)
+file_extractions = RateLimiter(max_events=20, window_seconds=600)
+schedule_uploads = RateLimiter(max_events=20, window_seconds=600)
+ml_retrains = RateLimiter(max_events=5, window_seconds=3600)
+iroom_writes = RateLimiter(max_events=60, window_seconds=600)

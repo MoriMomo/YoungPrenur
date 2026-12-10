@@ -15,6 +15,7 @@ from schedule_parser.documents import _extract_docx, _extract_pdf_text, _extract
 # Vercel rejects request bodies above ~4.5 MB; stay under it so the error is ours, not the platform's.
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024
 MAX_UNZIPPED_BYTES = 40 * 1024 * 1024
+MAX_ZIP_ENTRIES = 200
 MAX_SECTIONS = 100
 MAX_SECTION_CHARS = 2000
 
@@ -29,13 +30,16 @@ class IntakeError(ValueError):
 
 
 def sniff(content: bytes) -> Optional[str]:
-    """The file's real type from its first bytes: pdf, docx, xlsx, rtf, text, or None if unsupported."""
+    """The file's real type from its first bytes: pdf, docx, xlsx, xls, rtf, text, or None if unsupported."""
     if content.startswith(b"%PDF-"):
         return "pdf"
+    if content.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"):
+        return "xls"
     if content.startswith(b"PK\x03\x04"):
         try:
             with zipfile.ZipFile(io.BytesIO(content)) as zf:
-                if sum(info.file_size for info in zf.infolist()) > MAX_UNZIPPED_BYTES:
+                infos = zf.infolist()
+                if len(infos) > MAX_ZIP_ENTRIES or sum(info.file_size for info in infos) > MAX_UNZIPPED_BYTES:
                     raise IntakeError("This file expands to more than 40 MB when unpacked.", 413)
                 names = set(zf.namelist())
         except zipfile.BadZipFile:
@@ -46,12 +50,48 @@ def sniff(content: bytes) -> Optional[str]:
     if content.lstrip()[:5] == b"{\\rtf":
         return "rtf"
     if b"\x00" not in content[:4096]:
-        try:
-            content.decode("utf-8")
-            return "text"
-        except UnicodeDecodeError:
-            return None
+        for enc in ("utf-8", "cp1252"):
+            try:
+                content.decode(enc)
+                return "text"
+            except UnicodeDecodeError:
+                continue
+        return None
     return None
+
+
+async def read_upload_bytes(file: Any, max_bytes: int, label: str = "File") -> bytes:
+    """Read an UploadFile up to `max_bytes + 1` bytes to prevent unbounded memory allocation."""
+    content = await file.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        mb = max(1, round(max_bytes / (1024 * 1024)))
+        raise IntakeError(f"{label} is larger than {mb} MB.", 413)
+    return content
+
+
+def validate_schedule_bytes(content: bytes, filename: str, *, allow_documents: bool = True) -> str:
+    """Verify uploaded schedule bytes match the expected file format (prevents extension spoofing)."""
+    ext = os.path.splitext((filename or "").lower())[1]
+    kind = sniff(content)
+    if kind is None:
+        raise IntakeError("Unsupported or unreadable file content.", 415)
+    expected_by_ext = {
+        ".csv": {"text"},
+        ".xer": {"text"},
+        ".xml": {"text"},
+        ".xlsx": {"xlsx"},
+        ".xlsm": {"xlsx"},
+        ".xls": {"xls", "xlsx"},
+        ".pdf": {"pdf"},
+        ".docx": {"docx"},
+        ".doc": {"xls"},
+    }
+    allowed = expected_by_ext.get(ext)
+    if not allowed or kind not in allowed:
+        raise IntakeError(f"File content does not match its {ext or 'file'} extension.", 415)
+    if not allow_documents and kind in {"pdf", "docx", "rtf"}:
+        raise IntakeError("Public inspection accepts table formats only.", 415)
+    return kind
 
 
 def extract_text(content: bytes, filename: str, kind: str) -> str:

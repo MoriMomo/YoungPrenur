@@ -1,4 +1,4 @@
-// Builds presentation/MDIP-Presentasi.pptx (Bahasa Indonesia, 13 slides + lampiran).
+// Builds presentation/MDIP-Presentasi.pptx (Bahasa Indonesia, 14 slides + lampiran).
 // Facts come from the D1521 sheets (Potensi Inovasi, Potensi Produk, Studi Kelayakan, 17 Sep 2026)
 // and the prototype's own benchmark. Run: NODE_PATH=<dir with pptxgenjs, qrcode>;web/node_modules node build-deck.js <skill dir>
 const path = require("path");
@@ -128,11 +128,47 @@ const head = (t) => cell(t, { bold: true, fontSize: 12, color: C.accent5, fill: 
     text(s, [{ text: "TKT 4", options: { breakLine: true, fontSize: 40, bold: true, fontFace: HEAD } }, { text: "prototipe teruji", options: { fontSize: 12, fontFace: MONO } }],
       { x: 9.9, y: 2.15, w: 2.6, h: 1.1, align: "center", valign: "middle", color: STAMP_LINE, rotate: -8 });
     s.addNotes(`[0:30] Selamat pagi/siang. Kami tim MDIP: Kentaro, Michelle, Valerie, Nadhira, Ilham, dan Jocelyn. MDIP adalah Manufacturing Decision Intelligence Platform, inovasi riset Dr. Indrajani yang kami bawa menjadi produk.
-Satu kalimat: MDIP mengubah jadwal dan dokumen proyek manufaktur yang tersebar menjadi keputusan yang cepat dan bisa dijelaskan. Dalam sembilan menit kami tunjukkan produknya hari ini dan mau jadi apa ke depan.`);
+Satu kalimat: MDIP mengubah jadwal dan dokumen proyek manufaktur yang tersebar menjadi keputusan yang cepat dan bisa dijelaskan. Dalam sepuluh menit kami tunjukkan produknya hari ini dan mau jadi apa ke depan.`);
   }
 
   // ===== 2. Masalah =====
   pres.addSection({ title: "Masalah" });
+  {
+    // Latar belakang: every figure comes from the team's own research files (insight report, two papers) and keeps its source line.
+    const s = newSlide("CONTENT", "Masalah", "01 · Latar belakang", "Jadwal proyek masih diolah manual, padahal keterlambatan mahal dan AI sudah tersedia");
+    const cols = [
+      ["KONSOLIDASI MASIH MANUAL", C.accent2, "FileSpreadsheet", "3–4 jam", "untuk menyatukan satu laporan jadwal dari Excel dan PDF; penyimpangan sulit terdeteksi sejak dini",
+        "58%", "keputusan penting memakai data yang tidak konsisten",
+        "Temuan mitra industri, 2026 · Domo, survei 750 pemimpin bisnis"],
+      ["PROYEK MUDAH TERLAMBAT", C.accent3, "CalendarClock", "40%", "keterlambatan proyek konstruksi besar di Indonesia dipicu perubahan desain; 23,1% oleh kesalahan perencanaan",
+        "79 hari", "lead time material pada 2024, naik dari 65 hari (2019)",
+        "Ramadhan & Waty, ETASR (127 praktisi) · Deloitte Insights, 2024"],
+      ["AI ADA, BELUM SAMPAI KE KEPUTUSAN", C.accent1, "Bot", "88%", "organisasi sudah memakai AI, tetapi baru sekitar sepertiga yang mulai menskalakannya",
+        "39%", "yang melihat dampak AI pada laba usaha (EBIT)",
+        "McKinsey, The State of AI 2025 (n = 1.993)"],
+    ];
+    const cw = (CW - 2 * 0.3) / 3;
+    for (const [i, [banner, tone, ic, big, cap, small, smallCap, src]] of cols.entries()) {
+      const cx = M + i * (cw + 0.3);
+      box(s, cx, 2.42, cw, 3.28, { name: `latar-${i + 1}` });
+      s.addText(banner, { isTextBox: true, x: cx, y: 2.0, w: cw, h: 0.42, margin: 0, align: "center", valign: "middle", fontSize: 12.5, bold: true, color: C.background1, fill: { color: tone } });
+      text(s, big, { x: cx + 0.3, y: 2.58, w: cw - 1.3, h: 0.85, fontFace: HEAD, fontSize: 52, bold: true, color: tone, valign: "middle" });
+      await iconDot(s, ic, cx + cw - 0.92, 2.7);
+      text(s, cap, { x: cx + 0.3, y: 3.5, w: cw - 0.6, h: 0.75, fontSize: 13.5, color: C.text1, lineSpacingMultiple: 1.05 });
+      s.addShape(pres.shapes.LINE, { x: cx + 0.3, y: 4.33, w: cw - 0.6, h: 0, line: { color: RULE, width: 0.75 } });
+      text(s, small, { x: cx + 0.3, y: 4.45, w: 1.15, h: 0.6, fontFace: HEAD, fontSize: 22, bold: true, color: tone });
+      text(s, smallCap, { x: cx + 1.4, y: 4.47, w: cw - 1.7, h: 0.6, fontSize: 12, color: C.text2 });
+      text(s, `Sumber: ${src}`, { x: cx + 0.3, y: 5.2, w: cw - 0.6, h: 0.42, fontSize: 9.5, color: C.accent5 });
+    }
+    box(s, M, 5.85, CW, 0.95, { fill: C.text1, line: C.text1, name: "latar-inti" });
+    text(s, "Intinya", { x: M + 0.3, y: 5.93, w: 3, h: 0.3, fontFace: MONO, fontSize: 11, color: STAMP_LINE });
+    text(s, "Data proyek sudah ada dan AI sudah tersedia, tetapi belum ada yang menghubungkan jadwal yang tersebar dengan keputusan yang cepat dan bisa dijelaskan.",
+      { x: M + 0.3, y: 6.2, w: CW - 0.6, h: 0.55, fontSize: 15, color: C.background1 });
+    s.addNotes(`[0:40] Sebelum ke produk, ini latar belakangnya, dalam tiga angka.
+Pertama, di mitra industri kami, menyatukan satu laporan jadwal dari Excel dan PDF memakan tiga sampai empat jam, dan penyimpangan sulit terlihat sejak awal.
+Kedua, proyek memang mudah terlambat. Survei 127 praktisi proyek konstruksi besar di Indonesia menemukan 40 persen keterlambatan dipicu perubahan desain, dan lead time material naik dari 65 menjadi 79 hari.
+Ketiga, AI sudah dipakai 88 persen organisasi, tetapi baru sepertiga yang menskalakannya. Jadi masalahnya bukan ketersediaan AI, melainkan menghubungkannya dengan keputusan.`);
+  }
   {
     const s = newSlide("CONTENT", "Masalah", "01 · Masalah", "Data proyek tersebar, risiko terlambat baru terlihat saat jadwal sudah menyimpang");
     text(s, "Yang merasakan", { x: M, y: 2.0, w: 1.6, h: 0.32, fontSize: 12, color: C.accent5, valign: "middle" });
@@ -159,7 +195,7 @@ Satu kalimat: MDIP mengubah jadwal dan dokumen proyek manufaktur yang tersebar m
     text(s, "Rumusan masalah", { x: M + 0.3, y: 5.8, w: 3, h: 0.3, fontFace: MONO, fontSize: 11, color: C.accent1 });
     text(s, "Bagaimana membantu perusahaan manufaktur berbasis proyek mengubah data jadwal dan dokumen yang beragam menjadi prediksi risiko, rekomendasi jadwal, dan keputusan yang cepat, konsisten, berbasis bukti, dan dapat dijelaskan?",
       { x: M + 0.3, y: 6.08, w: CW - 0.6, h: 0.65, fontSize: 15, color: C.accent6 });
-    s.addNotes(`[1:00] Masalahnya kami temukan di perusahaan manufaktur berbasis proyek, misalnya pembuat mesin, EPC, dan fabrikasi berbasis pesanan. Satu proyek punya ratusan aktivitas yang saling bergantung.
+    s.addNotes(`[0:40] Masalahnya ada di perusahaan manufaktur berbasis proyek, misalnya pembuat mesin, EPC, dan fabrikasi berbasis pesanan.
 Pertama, data jadwal tersebar di Excel, PDF, dan template yang berbeda, jadi orang menggabungkannya secara manual.
 Kedua, risiko terlambat baru terlihat ketika jadwal sudah menyimpang jauh.
 Ketiga, mencari informasi makan waktu dan keputusan sangat bergantung pada pengalaman satu-dua orang.
@@ -590,9 +626,11 @@ Langkah berikutnya adalah pilot bersama mitra industri menuju TKT 6. Silakan pin
       "Lembar Studi Kelayakan Produk (berdasarkan design thinking): MDIP, 17 September 2026",
       "DSLIB v3.4: basis data proyek nyata dengan periode pelacakan, dipakai untuk pelatihan dan uji model",
       "Data jadwal pemesinan CNC dan Levy (2014) Production Data, dipakai untuk pelatihan dan uji model",
-      "Prototipe MDIP: mdip-ecru.vercel.app (tangkapan layar di slide 5 dan 6 memakai jadwal contoh)",
+      "Prototipe MDIP: mdip-ecru.vercel.app (tangkapan layar di slide 6 dan 7 memakai jadwal contoh)",
+      "Latar belakang: temuan mitra industri (2026); Ramadhan & Waty, Engineering, Technology & Applied Science Research, doi 10.48084/etasr.9449; Deloitte Insights, ketahanan rantai pasok global (2024)",
+      "Latar belakang: McKinsey & Company, The State of AI in 2025 (n = 1.993); Domo, survei 750 pemimpin bisnis tentang decision intelligence",
     ];
-    text(s, src.map((t, k) => ({ text: t, options: { bullet: { type: "number" }, breakLine: k < src.length - 1 } })), { x: M, y: 2.05, w: CW, h: 4.4, fontSize: 15, color: C.text2, paraSpaceAfter: 10 });
+    text(s, src.map((t, k) => ({ text: t, options: { bullet: { type: "number" }, breakLine: k < src.length - 1 } })), { x: M, y: 2.05, w: CW, h: 4.6, fontSize: 14, color: C.text2, paraSpaceAfter: 9 });
     s.addNotes("Lampiran: sumber semua angka di presentasi ini.");
   }
 

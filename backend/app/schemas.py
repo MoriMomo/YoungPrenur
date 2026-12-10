@@ -1,22 +1,22 @@
 """Pydantic request models for the MDIP API.
 """
 
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
 
 class CopilotHistoryItem(BaseModel):
-    role: str
-    text: str
+    role: Literal["user", "assistant", "you", "copilot", "model"]
+    text: str = Field(min_length=1, max_length=4000)
 
 
 class CopilotQuery(BaseModel):
-    question: Optional[str] = None
-    message: Optional[str] = None
-    role: Optional[str] = "Operations Manager"
-    active_role: Optional[str] = None
-    history: List[CopilotHistoryItem] = []
+    question: Optional[str] = Field(None, max_length=2000)
+    message: Optional[str] = Field(None, max_length=2000)
+    role: Optional[str] = Field("Operations Manager", max_length=64)
+    active_role: Optional[str] = Field(None, max_length=64)
+    history: List[CopilotHistoryItem] = Field(default=[], max_length=20)
 
 
 class FlagActionPayload(BaseModel):

@@ -109,7 +109,7 @@ def load_user_analysis(user_id: str) -> Optional[Dict[str, Any]]:
             rows = _sb_request(
                 "GET",
                 "user_schedules",
-                query=f"select=analysis_json&user_id=eq.{urllib.parse.quote(user_id)}&limit=1",
+                query=f"select=analysis_json&user_id=eq.{urllib.parse.quote(user_id, safe='')}&limit=1",
             )
             if isinstance(rows, list):
                 return _from_jsonb(rows[0]["analysis_json"]) if rows else None
@@ -127,6 +127,6 @@ def delete_user_analysis(user_id: str) -> None:
         conn.execute("DELETE FROM user_schedules WHERE user_id = ?", (user_id,))
     if _supabase_key():
         try:
-            _sb_request("DELETE", "user_schedules", query=f"user_id=eq.{urllib.parse.quote(user_id)}")
+            _sb_request("DELETE", "user_schedules", query=f"user_id=eq.{urllib.parse.quote(user_id, safe='')}")
         except Exception:
             log.warning("Supabase: could not reset schedule for user %s", user_id, exc_info=True)

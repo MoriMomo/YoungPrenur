@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -29,10 +29,6 @@ import { Words } from "@/components/landing/Words";
 import { useT } from "@/lib/i18n";
 
 type Pair = [string, string];
-
-const CERTIFICATE_NO = "MDIP-DR-0001";
-const noopSubscribe = () => () => {};
-const todayIso = () => new Date().toISOString().slice(0, 10);
 
 // shortcut: dummy sales inbox until a real one exists; replace before launch.
 const SALES_EMAIL = "sales@mdip.example";
@@ -199,7 +195,6 @@ export default function LandingPage() {
       : { tone: "neutral" as const, label: t("Overridden", "Dibatalkan") };
   };
   const role = ROLE_PRESETS[activeRole];
-  const issued = useSyncExternalStore(noopSubscribe, todayIso, () => "");
   const t = useT();
 
   const toggleRow = (code: string) => setOpenCode((c) => (c === code ? null : code));
@@ -693,79 +688,6 @@ export default function LandingPage() {
                 </>
               )}
             </FileDrop>
-            <dl className="grid grid-cols-2 divide-x divide-rule border-x border-b border-rule-strong bg-paper/90 text-left">
-              <div className="px-4 py-2">
-                <dt className="text-[11px] text-ink-3">{t("Certificate no.", "No. sertifikat")}</dt>
-                <dd className="font-mono-numbers text-xs font-medium text-ink">{CERTIFICATE_NO}</dd>
-              </div>
-              <div className="px-4 py-2">
-                <dt className="text-[11px] text-ink-3">{t("Issued", "Terbit")}</dt>
-                <dd className="font-mono-numbers text-xs font-medium text-ink">{issued || "—"}</dd>
-              </div>
-            </dl>
-          </div>
-        </section>
-
-        {/* Proof metrics strip */}
-        <section
-          aria-label={t("Validation and schedule simulation metrics", "Metrik validasi dan simulasi jadwal")}
-          className="grid divide-y divide-rule-strong border-b border-rule-strong bg-sheet-sunk lg:grid-cols-3 lg:divide-x lg:divide-y-0"
-        >
-          <div className="flex flex-col justify-between gap-3 px-5 py-5 sm:px-8">
-            <div className="flex items-baseline gap-3">
-              <span className="font-mono-numbers text-4xl font-bold tracking-tight text-stamp sm:text-[42px]">0.78</span>
-              <span className="font-mono text-xs uppercase tracking-[0.06em] text-ink-3">
-                {t("vs 0.53 old rules", "vs 0,53 cara lama")}
-              </span>
-            </div>
-            <div className="space-y-1.5" aria-hidden="true">
-              <div className="flex items-center gap-2 font-mono-numbers text-[11px] text-ink-2">
-                <span className="w-12 shrink-0 text-stamp">MDIP</span>
-                <div className="h-1.5 flex-1 bg-sheet">
-                  <div className="h-full w-[78%] bg-stamp" />
-                </div>
-              </div>
-              <div className="flex items-center gap-2 font-mono-numbers text-[11px] text-ink-3">
-                <span className="w-12 shrink-0">{t("Rules", "Lama")}</span>
-                <div className="h-1.5 flex-1 bg-sheet">
-                  <div className="h-full w-[53%] bg-rule-strong" />
-                </div>
-              </div>
-            </div>
-            <p className="text-sm leading-snug text-ink-2">
-              {t(
-                "How well MDIP tells late tasks from on-time ones, tested on 51 real projects it never saw (ROC-AUC).",
-                "Seberapa baik MDIP membedakan tugas yang akan terlambat dari yang tepat waktu, diuji pada 51 proyek nyata yang belum pernah dilihatnya (ROC-AUC)."
-              )}
-            </p>
-          </div>
-
-          <div className="flex flex-col justify-between gap-3 px-5 py-5 sm:px-8">
-            <div className="flex items-baseline gap-3">
-              <span className="font-mono-numbers text-4xl font-bold tracking-tight text-ink sm:text-[42px]">2,000</span>
-              <span className="font-mono text-xs uppercase tracking-[0.06em] text-ink-3">{t("simulations", "simulasi")}</span>
-            </div>
-            <p className="text-sm leading-snug text-ink-2">
-              {t(
-                "Each schedule is played out 2,000 ways to estimate a realistic finish date (P50 and P80).",
-                "Setiap jadwal dicoba 2.000 kali untuk memperkirakan tanggal selesai yang realistis (P50 dan P80)."
-              )}
-            </p>
-          </div>
-
-          <div className="flex flex-col justify-between gap-3 px-5 py-5 sm:px-8">
-            <div className="flex items-baseline gap-3">
-              <span className="font-mono-numbers text-4xl font-bold tracking-tight text-ink sm:text-[42px]">4</span>
-              <span className="font-mono text-xs uppercase tracking-[0.06em] text-ink-3">
-                {t("file formats", "format file")}
-              </span>
-            </div>
-            <p className="text-sm leading-snug text-ink-2">
-              {t(
-                "Reads CSV, Excel, Primavera P6 (.xer) and MS Project (.xml) files directly.",
-                "Langsung membaca file CSV, Excel, Primavera P6 (.xer), dan MS Project (.xml)."
-              )}
-            </p>
           </div>
         </section>
 
@@ -1025,12 +947,12 @@ export default function LandingPage() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <h2 id="roles-title" className="font-display text-[34px] font-bold leading-tight text-ink">
-                <Words>{t("One certificate, six readers", "Satu sertifikat, enam pembaca")}</Words>
+                <Words>{t("One project, six views", "Satu proyek, enam sudut pandang")}</Words>
               </h2>
               <p className="mt-2 max-w-lg text-sm leading-relaxed text-ink-2">
                 {t(
-                  "Each role opens the same project and sees the measurements it is accountable for.",
-                  "Setiap peran membuka proyek yang sama dan melihat ukuran yang menjadi tanggung jawabnya."
+                  "Everyone works from the same schedule. Pick a role to see what its dashboard shows first.",
+                  "Semua orang bekerja dari jadwal yang sama. Pilih peran untuk melihat apa yang tampil lebih dulu di dasbornya."
                 )}
               </p>
             </div>
@@ -1066,13 +988,14 @@ export default function LandingPage() {
               <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{t(role.sub)}</p>
             </div>
             <div className="md:col-span-7">
-              <p className="text-sm font-medium text-ink">{t("Measurements on this role's certificate", "Ukuran pada sertifikat peran ini")}</p>
+              <p className="text-sm font-medium text-ink">
+                {t("On this role's dashboard (sample project)", "Di dasbor peran ini (proyek contoh)")}
+              </p>
               <div className="mt-2 border-y border-rule">
                 <ul className="divide-y divide-rule">
                   {role.kpis.map((k) => (
-                    <li key={k.title} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
-                      <span className="text-ink">{t(k.title)}</span>
-                      <span className="text-right text-xs text-ink-3">{t(k.subtle)}</span>
+                    <li key={k.title} className="py-2.5 text-sm text-ink">
+                      {t(k.title)}
                     </li>
                   ))}
                 </ul>
@@ -1233,7 +1156,7 @@ export default function LandingPage() {
                   <li><Link href="/dashboard/copilot" className="hover:text-ink hover:underline">{t("Cited SOP Copilot", "Copilot dengan Kutipan SOP")}</Link></li>
                   <li><Link href="/dashboard/knowledge" className="hover:text-ink hover:underline">{t("Plant Knowledge Base", "Basis Pengetahuan Pabrik")}</Link></li>
                   <li><a href="#method" className="hover:text-ink hover:underline">{t("Method & Validation", "Metode & Validasi")}</a></li>
-                  <li><a href="#roles" className="hover:text-ink hover:underline">{t("Role Certificates", "Sertifikat Peran")}</a></li>
+                  <li><a href="#roles" className="hover:text-ink hover:underline">{t("Roles", "Peran")}</a></li>
                 </ul>
               </div>
 

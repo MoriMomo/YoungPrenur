@@ -61,7 +61,16 @@ export function readStoredCustomSops(userId?: string | null): KnowledgeDoc[] {
     const raw = window.localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as KnowledgeDoc[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (d): d is KnowledgeDoc =>
+        Boolean(d) &&
+        typeof d === "object" &&
+        typeof d.id === "string" &&
+        typeof d.code === "string" &&
+        typeof d.title === "string" &&
+        Array.isArray(d.sections)
+    );
   } catch {
     return [];
   }
@@ -83,8 +92,17 @@ export function readStoredUserSchedule(userId?: string | null): DelayRiskPredict
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as DelayRiskPrediction;
-    return parsed && Array.isArray(parsed.tasks) && parsed.tasks.length > 0 ? parsed : null;
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      typeof parsed.project_name !== "string" ||
+      !Array.isArray(parsed.tasks) ||
+      parsed.tasks.length === 0
+    ) {
+      return null;
+    }
+    return parsed as DelayRiskPrediction;
   } catch {
     return null;
   }

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query
 
 import database
 from app import state
-from app.security import require_user
+from app.security import iroom_writes, require_user
 from seed_data import INITIAL_IROOM_DATA
 
 router = APIRouter()
@@ -70,6 +70,10 @@ def ingest_iroom_stream(
             status_code=404,
             detail=f"Unknown IRoom stream '{stream}'. Expected one of: {', '.join(database.VALID_STREAMS)}",
         )
+    if len(records) > 500:
+        raise HTTPException(status_code=422, detail="At most 500 records per request.")
+    iroom_writes.check(user["id"])
+    iroom_writes.hit(user["id"])
     count = database.upsert_stream_records(stream, records, replace=replace, workspace=user["id"])
     return {
         "success": True,

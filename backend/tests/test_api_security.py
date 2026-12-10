@@ -84,7 +84,15 @@ class SecurityTestBase(unittest.TestCase):
         cls._tmp.cleanup()
 
     def setUp(self):
-        security.inspections.reset()
+        for limiter in (
+            security.inspections,
+            security.copilot_chats,
+            security.file_extractions,
+            security.schedule_uploads,
+            security.ml_retrains,
+            security.iroom_writes,
+        ):
+            limiter.reset()
 
     def login(self, who="alice"):
         return {"Authorization": f"Bearer token-{who}"}
@@ -288,15 +296,16 @@ class TestCors(SecurityTestBase):
         )
 
     def test_listed_origin_is_allowed(self):
-        for origin in (
-            "http://localhost:3000",
-            "https://mdip-k3n7s-projects.vercel.app",
-            "https://mdip-abc123-k3n7s-projects.vercel.app",
-        ):
-            with self.subTest(origin=origin):
-                res = self._preflight(origin)
-                self.assertEqual(res.status_code, 200)
-                self.assertEqual(res.headers.get("access-control-allow-origin"), origin)
+        res = self._preflight("http://localhost:3000")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.headers.get("access-control-allow-origin"), "http://localhost:3000")
+
+    def test_preview_regex_requires_explicit_env(self):
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("MDIP_CORS_ORIGIN_REGEX", None)
+            self.assertIsNone(security.cors_origin_regex())
+        with patch.dict(os.environ, {"MDIP_CORS_ORIGIN_REGEX": r"^https://preview\.example$"}):
+            self.assertEqual(security.cors_origin_regex(), r"^https://preview\.example$")
 
     def test_unlisted_origin_is_refused(self):
         res = self._preflight("https://evil.example")
@@ -315,6 +324,52 @@ class TestClientIp(unittest.TestCase):
             self.assertEqual(security.client_ip(request), "127.0.0.1")
         with patch.object(security, "PRODUCTION", True):
             self.assertEqual(security.client_ip(request), "1.2.3.4")
+
+
+class TestCyberHardening(SecurityTestBase):
+    def test_magic_byte_spoofing_is_rejected(self):
+        files = {"file": ("fake.csv", io.BytesIO(b"MZ\x90\x00\x00\x00binary"), "text/csv")}
+        res = self.client.post("/api/v1/scheduler/inspect", files=files)
+        self.assertEqual(res.status_code, 415)
+
+    def test_xml_entity_expansion_is_rejected(self):
+        xxe = b'<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe "boom">]><Project><Tasks><Task><UID>1</UID><Name>&xxe;</Name></Task></Tasks></Project>'
+        files = {"file": ("xxe.xml", io.BytesIO(xxe), "application/xml")}
+        res = self.client.post("/api/v1/scheduler/inspect", files=files)
+        self.assertEqual(res.status_code, 422)
+
+    def test_xlsx_zip_bomb_is_rejected(self):
+        import zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("xl/workbook.xml", b"<workbook/>")
+            zf.writestr("xl/sharedStrings.xml", b"A" * (41 * 1024 * 1024))
+        files = {"file": ("bomb.xlsx", io.BytesIO(buf.getvalue()), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}
+        res = self.client.post("/api/v1/scheduler/inspect", files=files)
+        self.assertEqual(res.status_code, 413)
+
+    def test_copilot_chat_is_rate_limited(self):
+        headers = self.login()
+        for _ in range(security.copilot_chats.max_events):
+            res = self.client.post("/api/v1/copilot/chat", headers=headers, json={"message": "status"})
+            self.assertEqual(res.status_code, 200)
+        res = self.client.post("/api/v1/copilot/chat", headers=headers, json={"message": "status"})
+        self.assertEqual(res.status_code, 429)
+
+    def test_db_status_requires_auth_and_hides_paths(self):
+        self.assertEqual(self.client.get("/api/v1/db/status").status_code, 401)
+        res = self.client.get("/api/v1/db/status", headers=self.login())
+        self.assertEqual(res.status_code, 200)
+        body = res.json()
+        self.assertNotIn("sqlite_path", body)
+        self.assertNotIn("error", body)
+
+    def test_retrain_returns_501_when_sklearn_missing(self):
+        headers = {"X-Admin-Key": "test-admin-key"}
+        with patch.dict(os.environ, {"MDIP_ADMIN_KEY": "test-admin-key"}), patch.dict(sys.modules, {"ml.train": None}):
+            files = {"file": ("hist.csv", io.BytesIO(SAMPLE_CSV), "text/csv")}
+            res = self.client.post("/api/v1/ml/retrain", headers=headers, files=files)
+        self.assertEqual(res.status_code, 501)
 
 
 if __name__ == "__main__":

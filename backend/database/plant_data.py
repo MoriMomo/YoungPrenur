@@ -19,6 +19,11 @@ def _strip_id(scoped: str, workspace: Optional[str]) -> str:
     return scoped
 
 
+def _like_prefix(prefix: str) -> str:
+    escaped = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("*", "\\*")
+    return urllib.parse.quote(escaped, safe="") + "*"
+
+
 def get_stream(stream: str, workspace: Optional[str] = None) -> List[Dict[str, Any]]:
     if stream not in VALID_STREAMS:
         raise ValueError(f"Unsupported IRoom stream: {stream}")
@@ -27,14 +32,14 @@ def get_stream(stream: str, workspace: Optional[str] = None) -> List[Dict[str, A
     if _supabase_key():
         try:
             scope_filter = (
-                f"record_id=like.{urllib.parse.quote(prefix + '*')}"
+                f"record_id=like.{_like_prefix(prefix)}"
                 if workspace
                 else "record_id=not.like.*::*"
             )
             rows = _sb_request(
                 "GET",
                 "iroom_records",
-                query=f"select=payload_json&stream=eq.{urllib.parse.quote(stream)}&{scope_filter}&order=sort_order.asc,record_id.asc",
+                query=f"select=payload_json&stream=eq.{urllib.parse.quote(stream, safe='')}&{scope_filter}&order=sort_order.asc,record_id.asc",
             )
             if isinstance(rows, list):
                 return [_from_jsonb(r["payload_json"]) for r in rows]
@@ -110,11 +115,11 @@ def upsert_stream_records(
         try:
             if replace:
                 scope_filter = (
-                    f"record_id=like.{urllib.parse.quote(prefix + '*')}"
+                    f"record_id=like.{_like_prefix(prefix)}"
                     if workspace
                     else "record_id=not.like.*::*"
                 )
-                _sb_request("DELETE", "iroom_records", query=f"stream=eq.{urllib.parse.quote(stream)}&{scope_filter}")
+                _sb_request("DELETE", "iroom_records", query=f"stream=eq.{urllib.parse.quote(stream, safe='')}&{scope_filter}")
             if sb_rows:
                 _sb_request(
                     "POST",
@@ -136,7 +141,7 @@ def clear_stream_records(workspace: str) -> None:
         conn.execute("DELETE FROM iroom_records WHERE substr(record_id, 1, ?) = ?", (len(prefix), prefix))
     if _supabase_key():
         try:
-            _sb_request("DELETE", "iroom_records", query=f"record_id=like.{urllib.parse.quote(prefix + '*')}")
+            _sb_request("DELETE", "iroom_records", query=f"record_id=like.{_like_prefix(prefix)}")
         except Exception:
             log.warning("Supabase: could not clear IRoom records for %s", workspace, exc_info=True)
 
@@ -146,7 +151,7 @@ def get_sops(workspace: Optional[str] = None) -> List[Dict[str, Any]]:
     if _supabase_key():
         try:
             scope_filter = (
-                f"doc_code=like.{urllib.parse.quote(prefix + '*')}"
+                f"doc_code=like.{_like_prefix(prefix)}"
                 if workspace
                 else "doc_code=not.like.*::*"
             )
@@ -254,6 +259,6 @@ def clear_sops(workspace: str) -> None:
         conn.execute("DELETE FROM sop_documents WHERE substr(doc_code, 1, ?) = ?", (len(prefix), prefix))
     if _supabase_key():
         try:
-            _sb_request("DELETE", "sop_documents", query=f"doc_code=like.{urllib.parse.quote(prefix + '*')}")
+            _sb_request("DELETE", "sop_documents", query=f"doc_code=like.{_like_prefix(prefix)}")
         except Exception:
             log.warning("Supabase: could not clear SOP documents for %s", workspace, exc_info=True)

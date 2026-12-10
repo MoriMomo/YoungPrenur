@@ -1,6 +1,7 @@
 """Schedule ingestion and WBS endpoints (/api/v1/scheduler/...).
 """
 
+import logging
 import os
 import time
 from typing import Any, Dict, Optional
@@ -10,9 +11,12 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 import database
 from app import state
 from app.config import DEFAULT_PROJECT_NAME, DEFAULT_SCHEDULE_FILENAME
-from app.security import decision_workspace, external_ai_allowed, require_user
+from app.security import decision_workspace, external_ai_allowed, require_user, schedule_uploads
+from app.services.file_intake import IntakeError, read_upload_bytes, validate_schedule_bytes
 from ml.predictor import analyze_schedule
 from schedule_parser import ScheduleParseError, parse_schedule_document
+
+log = logging.getLogger("mdip.scheduler")
 
 router = APIRouter()
 
@@ -37,16 +41,21 @@ async def upload_scheduler_v1(
         analysis = state.BASELINE_ANALYSIS
         filename = analysis.get("filename", DEFAULT_SCHEDULE_FILENAME)
     else:
+        schedule_uploads.check(user["id"])
         filename = file.filename
-        content = await file.read()
-        if len(content) > 10 * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="Schedule file is larger than 10 MB.")
+        try:
+            content = await read_upload_bytes(file, 10 * 1024 * 1024, "Schedule file")
+            validate_schedule_bytes(content, filename, allow_documents=True)
+        except IntakeError as e:
+            raise HTTPException(status_code=e.status, detail=str(e))
+        schedule_uploads.hit(user["id"])
         try:
             parsed = parse_schedule_document(content, filename, allow_external_ai=allow_ai)
         except ScheduleParseError as e:
             raise HTTPException(status_code=422, detail=str(e))
-        except Exception as e:
-            raise HTTPException(status_code=422, detail=f"Could not read {filename}: {e}")
+        except Exception:
+            log.warning("Could not read schedule %s", filename, exc_info=True)
+            raise HTTPException(status_code=422, detail=f"Could not read {filename}.")
         tasks = parsed["tasks"]
         project_name = (
             parsed.get("project_name")

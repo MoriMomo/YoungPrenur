@@ -1,4 +1,6 @@
 -r requirements.txt
+# Training only (python -m ml.train)
+scikit-learn==1.9.1
 # Tests (FastAPI TestClient) and lint
 httpx==0.28.1
 pyflakes==4.1.0

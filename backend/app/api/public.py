@@ -13,6 +13,7 @@ import time
 from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
 from app.security import client_ip, inspections
+from app.services.file_intake import IntakeError, read_upload_bytes, validate_schedule_bytes
 from ml.predictor import analyze_schedule
 from schedule_parser import ScheduleParseError, parse_schedule_document
 
@@ -34,9 +35,11 @@ async def inspect_schedule(request: Request, file: UploadFile = File(...)):
             status_code=415,
             detail="Inspection accepts CSV, Excel, Primavera P6 (.xer), or MS Project (.xml) schedules. Sign in to upload PDF or Word documents.",
         )
-    content = await file.read(INSPECT_MAX_BYTES + 1)
-    if len(content) > INSPECT_MAX_BYTES:
-        raise HTTPException(status_code=413, detail="Schedule file is larger than 2 MB.")
+    try:
+        content = await read_upload_bytes(file, INSPECT_MAX_BYTES, "Schedule file")
+        validate_schedule_bytes(content, filename, allow_documents=False)
+    except IntakeError as e:
+        raise HTTPException(status_code=e.status, detail=str(e))
     inspections.hit(ip)
 
     start = time.perf_counter()
