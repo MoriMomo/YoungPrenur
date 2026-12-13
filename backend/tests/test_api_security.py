@@ -41,6 +41,7 @@ PROTECTED_GETS = [
     "/api/v1/iroom/materials",
     "/api/v1/knowledge/docs",
     "/api/v1/copilot/status",
+    "/api/v1/ml/history",
 ]
 PROTECTED_POSTS = [
     ("/api/v1/risks/decisions/flag", {"action_id": "ACT-1"}),

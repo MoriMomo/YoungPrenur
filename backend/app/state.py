@@ -8,7 +8,7 @@ with `set_analysis(user_id, analysis)`.
 import os
 import threading
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import database
 from app.config import DEFAULT_PROJECT_NAME, DEFAULT_SCHEDULE_FILENAME, DEFAULT_SCHEDULE_PATH
@@ -25,6 +25,7 @@ def _analyze_default_schedule_file() -> Dict[str, Any]:
     return {
         "source": "file",
         "filename": DEFAULT_SCHEDULE_FILENAME,
+        "schedule_hash": database.compute_schedule_hash(tasks),
         **analyze_schedule(tasks, DEFAULT_PROJECT_NAME),
     }
 
@@ -98,6 +99,7 @@ def _re_score(analysis: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "source": analysis.get("source", "file"),
         "filename": analysis.get("filename", DEFAULT_SCHEDULE_FILENAME),
+        "schedule_hash": analysis.get("schedule_hash") or database.compute_schedule_hash(tasks_in),
         "extraction_method": analysis.get("extraction_method"),
         "document_summary": analysis.get("document_summary"),
         "document_excerpt": analysis.get("document_excerpt"),
@@ -105,15 +107,19 @@ def _re_score(analysis: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def re_score_all() -> None:
+def re_score_all() -> List[Tuple[str, Dict[str, Any]]]:
     """After retraining: re-score the baseline and every user schedule currently in memory."""
     global BASELINE_ANALYSIS
     BASELINE_ANALYSIS = _re_score(BASELINE_ANALYSIS)
     database.save_active_analysis(BASELINE_ANALYSIS)
     with _LOCK:
         owned = [(uid, a) for uid, a in _USER_ANALYSES.items() if a is not None]
+    rescored: List[Tuple[str, Dict[str, Any]]] = []
     for uid, analysis in owned:
-        set_analysis(uid, _re_score(analysis))
+        updated = _re_score(analysis)
+        set_analysis(uid, updated)
+        rescored.append((uid, updated))
+    return rescored
 
 
 def uploaded_project_row(analysis: Dict[str, Any]) -> Optional[Dict[str, Any]]:

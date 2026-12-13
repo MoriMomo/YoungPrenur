@@ -50,6 +50,13 @@ from database.schedules import (  # noqa: E402
 from database.setup import (  # noqa: E402
     init_db,
 )
+from database.versions import (  # noqa: E402
+    compute_schedule_hash,
+    compute_sop_hash,
+    get_prediction_versions,
+    record_prediction_version,
+    record_sop_change_version,
+)
 from seed_data import INITIAL_IROOM_DATA, INITIAL_SOPS  # noqa: E402
 
 __all__ = [
@@ -64,16 +71,21 @@ __all__ = [
     "clear_decision_statuses",
     "clear_sops",
     "clear_stream_records",
+    "compute_schedule_hash",
+    "compute_sop_hash",
     "db_status",
     "delete_user_analysis",
     "get_audit_log",
     "get_decision_statuses",
+    "get_prediction_versions",
     "get_sops",
     "get_stream",
     "init_db",
     "load_active_analysis",
     "load_user_analysis",
     "record_decision_flag",
+    "record_prediction_version",
+    "record_sop_change_version",
     "save_active_analysis",
     "save_user_analysis",
     "upsert_sop",

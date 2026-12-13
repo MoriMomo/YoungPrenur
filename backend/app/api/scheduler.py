@@ -65,6 +65,7 @@ async def upload_scheduler_v1(
         analysis = {
             "source": "upload",
             "filename": filename,
+            "schedule_hash": database.compute_schedule_hash(tasks),
             "extraction_method": parsed.get("extraction_method", "table"),
             "document_summary": parsed.get("document_summary"),
             "document_excerpt": parsed.get("document_excerpt"),
@@ -74,8 +75,10 @@ async def upload_scheduler_v1(
     database.clear_decision_statuses(decision_workspace(user))
     if analysis is state.BASELINE_ANALYSIS:
         state.reset_analysis(user["id"])
+        database.record_prediction_version("reset", analysis, workspace=user["id"])
     else:
         state.set_analysis(user["id"], analysis)
+        database.record_prediction_version("upload", analysis, workspace=user["id"])
 
     elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
     n = len(analysis["tasks"])

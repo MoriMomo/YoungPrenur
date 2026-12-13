@@ -6,6 +6,7 @@ Live inference for the delay-risk models.
 - Project-level risk via Monte Carlo simulation of slips propagated through the CPM network.
 """
 
+import hashlib
 import json
 import os
 from functools import lru_cache
@@ -37,9 +38,21 @@ def model_card() -> Dict[str, Any]:
     return _models()[2]
 
 
+@lru_cache(maxsize=1)
+def model_version() -> str:
+    """Content hash of the active XGBoost artifacts (CRLF-normalized so Windows and Linux agree)."""
+    h = hashlib.sha256()
+    for name in ("delay_risk_classifier.json", "delay_slip_regressor.json", "model_card.json"):
+        path = os.path.join(ART_DIR, name)
+        with open(path, "rb") as f:
+            h.update(f.read().replace(b"\r\n", b"\n"))
+    return h.hexdigest()[:16]
+
+
 def reload_models() -> Dict[str, Any]:
     """Clear the cached XGBoost boosters and reload updated artifacts from disk."""
     _models.cache_clear()
+    model_version.cache_clear()
     return _models()[2]
 
 
@@ -372,6 +385,7 @@ def analyze_schedule(
         ),
         "model": {
             "name": card["model"],
+            "version": model_version(),
             "trained_at": card["trained_at"],
             "training_data": card["training_data"],
             "test_metrics": card["test_metrics"],

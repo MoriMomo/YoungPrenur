@@ -252,6 +252,48 @@ def init_db() -> None:
             if column not in audit_columns:
                 conn.execute(f"ALTER TABLE audit_log ADD COLUMN {column} TEXT")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_audit_workspace ON audit_log (workspace)")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS prediction_versions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                version_id TEXT UNIQUE NOT NULL,
+                created_at TEXT NOT NULL,
+                trigger TEXT NOT NULL CHECK (trigger IN ('upload', 'reset', 'retrain', 'sop_change')),
+                workspace TEXT,
+                project_name TEXT,
+                schedule_hash TEXT NOT NULL,
+                model_version TEXT,
+                model_trained_at TEXT,
+                sop_version_hash TEXT NOT NULL,
+                task_count INTEGER NOT NULL,
+                high_risk_count INTEGER NOT NULL,
+                overall_delay_probability REAL,
+                p50_slippage_days REAL,
+                p80_slippage_days REAL
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_prediction_versions_ws_id ON prediction_versions (workspace, id DESC)"
+        )
+        conn.execute(
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_prediction_versions_no_update
+            BEFORE UPDATE ON prediction_versions
+            BEGIN
+                SELECT RAISE(ABORT, 'prediction_versions is append-only');
+            END
+            """
+        )
+        conn.execute(
+            """
+            CREATE TRIGGER IF NOT EXISTS trg_prediction_versions_no_delete
+            BEFORE DELETE ON prediction_versions
+            BEGIN
+                SELECT RAISE(ABORT, 'prediction_versions is append-only');
+            END
+            """
+        )
 
         count_iroom = conn.execute("SELECT COUNT(*) FROM iroom_records").fetchone()[0]
         if count_iroom == 0:

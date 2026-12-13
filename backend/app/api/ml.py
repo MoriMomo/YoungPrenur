@@ -4,12 +4,13 @@
 import hmac
 import logging
 import os
-from typing import Optional
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, File, Header, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile
 
+import database
 from app import state
-from app.security import client_ip, ml_retrains
+from app.security import client_ip, ml_retrains, require_user
 from app.services.file_intake import IntakeError, read_upload_bytes, validate_schedule_bytes
 from ml.predictor import model_card, reload_models
 from schedule_parser import ScheduleParseError
@@ -23,6 +24,18 @@ router = APIRouter()
 def get_model_card():
     """Training provenance, held-out metrics, and global feature importance of the delay-risk model."""
     return model_card()
+
+
+@router.get("/api/v1/ml/history")
+def get_ml_history(
+    limit: int = Query(50, ge=1, le=200),
+    user: Dict[str, Any] = Depends(require_user),
+):
+    """Newest-first prediction and SOP version history for this user's workspace (plus baseline retrains)."""
+    return {
+        "versions": database.get_prediction_versions(workspace=user["id"], limit=limit),
+        "baseline_versions": database.get_prediction_versions(workspace=None, limit=limit),
+    }
 
 
 def _require_admin_key(provided: Optional[str]) -> None:
@@ -79,7 +92,10 @@ async def retrain_ml_models(
 
     card = train_models()
     reload_models()
-    state.re_score_all()
+    rescored = state.re_score_all()
+    database.record_prediction_version("retrain", state.BASELINE_ANALYSIS, workspace=None)
+    for uid, user_analysis in rescored:
+        database.record_prediction_version("retrain", user_analysis, workspace=uid)
     return {
         "success": True,
         "ingested_tasks": ingested_rows,

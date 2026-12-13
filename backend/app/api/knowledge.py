@@ -37,6 +37,7 @@ def ingest_knowledge_doc(
     """Add or update a user-scoped SOP clause in the RAG index."""
     ws = _ws(user)
     saved = database.upsert_sop(payload.model_dump(), workspace=ws)
+    database.record_sop_change_version(state.get_analysis(ws), workspace=ws)
     return {
         "success": True,
         "document": saved,
@@ -52,6 +53,7 @@ def ingest_knowledge_batch(
     """Save the confirmed clauses of an uploaded SOP, one row per clause."""
     ws = _ws(user)
     saved = [database.upsert_sop(doc.model_dump(), workspace=ws) for doc in payload]
+    database.record_sop_change_version(state.get_analysis(ws), workspace=ws)
     return {"success": True, "saved": len(saved), "total_documents": len(database.get_sops(workspace=ws))}
 
 
@@ -62,6 +64,7 @@ def load_sample_knowledge(user: Dict[str, Any] = Depends(require_user)):
     for doc in INITIAL_SOPS:
         database.upsert_sop(doc, workspace=ws)
     docs = database.get_sops(workspace=ws)
+    database.record_sop_change_version(state.get_analysis(ws), workspace=ws)
     return {"success": True, "documents": docs, "total_documents": len(docs)}
 
 
@@ -71,6 +74,7 @@ def clear_knowledge_docs(user: Dict[str, Any] = Depends(require_user)):
     ws = _ws(user)
     if ws:
         database.clear_sops(ws)
+    database.record_sop_change_version(state.get_analysis(ws), workspace=ws)
     return {"success": True, "total_documents": 0}
 
 
