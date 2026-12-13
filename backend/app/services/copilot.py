@@ -9,6 +9,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
 import database
@@ -41,11 +42,100 @@ def get_copilot_status(workspace: Optional[str] = None) -> Dict[str, Any]:
     }
 
 
+_STOPWORDS = {
+    "the", "and", "for", "with", "that", "this", "from", "what", "when", "where", "which",
+    "how", "are", "was", "were", "will", "can", "could", "should", "have", "has", "had",
+    "is", "in", "of", "to", "on", "at", "by", "as", "or", "an", "be", "do", "me", "my",
+    "we", "it", "us", "if", "so", "up", "no", "am", "all", "any", "not", "our", "you",
+    "your", "about", "give", "write", "who", "why", "more", "explain", "tell",
+    "yang", "dan", "untuk", "dengan", "dari", "apa", "apakah", "siapa", "kapan", "dimana",
+    "berapa", "bagaimana", "pada", "atau", "ini", "itu", "di", "ke", "ya", "si", "ku",
+    "mu", "nya", "ada", "boleh", "bolehkah", "harus", "tidak", "bisa", "lebih", "lagi",
+    "tolong", "jelaskan", "tadi", "malam", "besok",
+}
+
+_GENERAL_PROJECT_WORDS = {
+    "risk", "risks", "late", "delay", "delays", "slip", "slippage", "schedule",
+    "priority", "priorities", "prioritize", "address", "first", "status", "critical",
+    "project", "plant", "sop", "wbs", "bottleneck", "today",
+    "risiko", "telat", "terlambat", "keterlambatan", "jadwal", "prioritas",
+    "diprioritaskan", "proyek", "pabrik", "kritis", "hari",
+}
+
+
+def _mentions(text: str, tokens: set[str]) -> bool:
+    """Whole-word match for short tokens (<4 chars) to avoid accidental substring hits."""
+    low = text.lower()
+    return any(
+        (re.search(rf"\b{re.escape(tok)}\b", low) is not None) if len(tok) < 4 else (tok in low)
+        for tok in tokens
+    )
+
+
 def _tokenize(text: str) -> List[str]:
     low = text.lower()
-    tokens = set(re.findall(r"[a-z0-9\-]{2,}", low))
-    tokens.update(re.findall(r"[a-z0-9]{2,}", low))
-    return list(tokens)
+    raw = re.findall(r"[a-z0-9\-]{2,}", low) + re.findall(r"[a-z0-9]{2,}", low)
+    return [tok for tok in raw if tok not in _STOPWORDS]
+
+
+def rank_sops(query: str, sops: List[Dict[str, Any]]) -> List[Tuple[float, Dict[str, Any]]]:
+    """Matching SOP clauses as (score, clause), best first; clauses that share no term with the query are dropped.
+
+    BM25 (k1=1.5, b=0.75) with boosts for document codes and keywords. At most two clauses of one document
+    come first; any further clauses of that document follow at the end.
+    """
+    q_lower = query.lower().strip()
+    q_alnum = re.sub(r"[^a-z0-9]", "", q_lower)
+    q_tokens = set(_tokenize(query))
+    n_docs = max(1, len(sops))
+    doc_freq: Counter[str] = Counter()
+    doc_term_counts: List[Counter[str]] = []
+    for doc in sops:
+        counts = Counter(
+            _tokenize(
+                f"{doc['doc_code']} {doc['title']} {doc['title']} {doc['clause']} {doc['excerpt']} {' '.join(doc['keywords'])}"
+            )
+        )
+        doc_term_counts.append(counts)
+        doc_freq.update(counts.keys())
+    doc_lengths = [max(1, sum(counts.values())) for counts in doc_term_counts]
+    avg_dl = sum(doc_lengths) / n_docs
+
+    k1, b = 1.5, 0.75
+    scored: List[Tuple[float, Dict[str, Any]]] = []
+    for doc, counts, dl in zip(sops, doc_term_counts, doc_lengths):
+        score = 0.0
+        doc_code_low = doc["doc_code"].lower()
+        doc_code_alnum = re.sub(r"[^a-z0-9]", "", doc_code_low)
+        if doc_code_low in q_lower or (doc_code_alnum and doc_code_alnum in q_alnum):
+            score += 6.0
+        for kw in doc.get("keywords", []):
+            kw_low = kw.lower()
+            if kw_low and (
+                (re.search(rf"\b{re.escape(kw_low)}\b", q_lower) is not None)
+                if len(kw_low) < 4
+                else (kw_low in q_lower)
+            ):
+                score += 1.5
+        for tok in q_tokens:
+            tf = counts.get(tok, 0)
+            if tf > 0:
+                df = doc_freq[tok]
+                idf = math.log(1.0 + (n_docs - df + 0.5) / (df + 0.5))
+                denom = tf + k1 * (1.0 - b + b * (dl / max(1.0, avg_dl)))
+                score += idf * ((tf * (k1 + 1.0)) / denom)
+        if score > 0:
+            scored.append((score, doc))
+    scored.sort(key=lambda item: item[0], reverse=True)
+
+    first: List[Tuple[float, Dict[str, Any]]] = []
+    overflow: List[Tuple[float, Dict[str, Any]]] = []
+    per_doc: Counter[str] = Counter()
+    for item in scored:
+        code = item[1]["doc_code"]
+        per_doc[code] += 1
+        (first if per_doc[code] <= 2 else overflow).append(item)
+    return first + overflow
 
 
 def _run_grounded_copilot(
@@ -66,80 +156,67 @@ def _run_grounded_copilot(
     drawings = database.get_stream("drawings", workspace=workspace)
 
     q_lower = message.lower().strip()
-    q_alnum = re.sub(r"[^a-z0-9]", "", q_lower)
     q_tokens = set(_tokenize(message))
 
-    # Build IDF across SOP corpus for token weighting
-    n_docs = max(1, len(sops))
-    doc_freq: Dict[str, int] = {}
-    doc_token_sets: List[set[str]] = []
-    for doc in sops:
-        tokens = set(
-            _tokenize(
-                f"{doc['doc_code']} {doc['title']} {doc['clause']} {doc['excerpt']} {' '.join(doc['keywords'])}"
-            )
-        )
-        doc_token_sets.append(tokens)
-        for tok in tokens:
-            doc_freq[tok] = doc_freq.get(tok, 0) + 1
+    ranked_sops = rank_sops(message, sops)
+    matched_sops = [doc for _, doc in ranked_sops]
+    direct_sop_hit = bool(ranked_sops and ranked_sops[0][0] >= 3.0)
 
-    scored_docs: List[tuple[float, Dict[str, Any]]] = []
-    for doc, tokens in zip(sops, doc_token_sets):
-        score = 0.0
-        doc_code_low = doc["doc_code"].lower()
-        doc_code_alnum = re.sub(r"[^a-z0-9]", "", doc_code_low)
-        if doc_code_low in q_lower or (doc_code_alnum and doc_code_alnum in q_alnum):
-            score += 6.0
-        for kw in doc.get("keywords", []):
-            kw_low = kw.lower()
-            if kw_low and kw_low in q_lower:
-                score += 1.5
-        for tok in q_tokens:
-            if tok in tokens:
-                idf = math.log(1.0 + n_docs / max(1, doc_freq.get(tok, 1)))
-                score += 0.8 * idf
-        if score > 0:
-            scored_docs.append((score, doc))
-
-    scored_docs.sort(key=lambda item: item[0], reverse=True)
-    matched_sops = [doc for _, doc in scored_docs]
-    direct_sop_hit = bool(scored_docs and scored_docs[0][0] >= 3.0)
-
-    # Match WBS tasks explicitly referenced in query
-    matched_tasks = [
+    # Match WBS tasks explicitly referenced in query (exact task code first, then text mentions)
+    code_tasks = [t for t in tasks if t["code"].lower() in q_lower]
+    text_tasks = [
         t
         for t in tasks
-        if t["code"].lower() in q_lower
-        or any(tok in f"{t['task']} {t.get('work_center', '')} {t.get('owner', '')}".lower() for tok in q_tokens)
+        if t not in code_tasks
+        and _mentions(f"{t['task']} {t.get('work_center', '')} {t.get('owner', '')}", q_tokens)
     ]
-    if not matched_tasks:
-        matched_tasks = sorted(tasks, key=lambda t: float(t.get("delay_risk", 0)), reverse=True)[:2]
+    explicit_tasks = code_tasks + text_tasks
+    matched_tasks = explicit_tasks or sorted(tasks, key=lambda t: float(t.get("delay_risk", 0)), reverse=True)[:2]
 
-    # Match IRoom telemetry rows relevant to query
-    matched_materials = [
+    # Match IRoom telemetry rows relevant to query (exact ID first, then text mentions, then alert-only fallbacks)
+    exact_materials = [m for m in materials if str(m.get("partNumber", "")).lower() in q_lower and m.get("partNumber")]
+    text_materials = [
         m
         for m in materials
-        if any(
-            tok in f"{m.get('partNumber', '')} {m.get('description', '')} {m.get('openPo', '')}".lower()
-            for tok in q_tokens
-        )
-        or float(m.get("stockCoverHours", 999)) <= 48
-    ][:1]
-    matched_ops = [
+        if m not in exact_materials
+        and _mentions(f"{m.get('partNumber', '')} {m.get('description', '')} {m.get('openPo', '')}", q_tokens)
+    ]
+    mentioned_materials = exact_materials + text_materials
+    alert_materials = [
+        m for m in materials if m not in mentioned_materials and float(m.get("stockCoverHours", 999)) <= 48
+    ]
+    matched_materials = (mentioned_materials + alert_materials)[:1]
+
+    exact_ops = [o for o in operations if str(o.get("machineId", "")).lower() in q_lower and o.get("machineId")]
+    text_ops = [
         o
         for o in operations
-        if any(
-            tok in f"{o.get('workCenter', '')} {o.get('machineId', '')} {o.get('vibrationSensor', '')}".lower()
-            for tok in q_tokens
-        )
-        or str(o.get("vibrationSensor", "NORMAL")).upper() != "NORMAL"
-    ][:1]
-    matched_dwgs = [
+        if o not in exact_ops
+        and _mentions(f"{o.get('workCenter', '')} {o.get('machineId', '')} {o.get('vibrationSensor', '')}", q_tokens)
+    ]
+    mentioned_ops = exact_ops + text_ops
+    alert_ops = [
+        o for o in operations if o not in mentioned_ops and str(o.get("vibrationSensor", "NORMAL")).upper() != "NORMAL"
+    ]
+    matched_ops = (mentioned_ops + alert_ops)[:1]
+
+    exact_dwgs = [d for d in drawings if str(d.get("dwgNumber", "")).lower() in q_lower and d.get("dwgNumber")]
+    text_dwgs = [
         d
         for d in drawings
-        if any(tok in f"{d.get('dwgNumber', '')} {d.get('title', '')}".lower() for tok in q_tokens)
-        or (d.get("criticalDwg") and "approved" not in str(d.get("status", "")).lower())
-    ][:1]
+        if d not in exact_dwgs
+        and _mentions(f"{d.get('dwgNumber', '')} {d.get('title', '')}", q_tokens)
+    ]
+    mentioned_dwgs = exact_dwgs + text_dwgs
+    alert_dwgs = [
+        d
+        for d in drawings
+        if d not in mentioned_dwgs and d.get("criticalDwg") and "approved" not in str(d.get("status", "")).lower()
+    ]
+    matched_dwgs = (mentioned_dwgs + alert_dwgs)[:1]
+
+    task_mentioned = bool(explicit_tasks)
+    iroom_mentioned = bool(mentioned_materials or mentioned_ops or mentioned_dwgs)
 
     context_sections: List[str] = []
     if matched_tasks:
@@ -249,6 +326,57 @@ def _run_grounded_copilot(
 
     if doc_citation is not None:
         citations.append(doc_citation)
+
+    def _query_in_scope(text: str, sop_hits: List[Tuple[float, Dict[str, Any]]], task_hit: bool, iroom_hit: bool, doc_hit: bool) -> bool:
+        toks = set(_tokenize(text))
+        meaningful_sop = bool(sop_hits and sop_hits[0][0] >= 1.5)
+        return meaningful_sop or task_hit or iroom_hit or doc_hit or bool(toks & _GENERAL_PROJECT_WORDS)
+
+    in_scope = _query_in_scope(message, ranked_sops, task_mentioned, iroom_mentioned, doc_citation is not None)
+    if not in_scope and history:
+        prev_user = next(
+            (
+                str(item.get("text") or "").strip()
+                for item in reversed(history)
+                if str(item.get("role") or "").strip().lower() == "user" and str(item.get("text") or "").strip()
+            ),
+            "",
+        )
+        if prev_user:
+            prev_low = prev_user.lower()
+            prev_toks = set(_tokenize(prev_user))
+            prev_sops = rank_sops(prev_user, sops)
+            prev_task_hit = any(
+                t["code"].lower() in prev_low
+                or _mentions(f"{t['task']} {t.get('work_center', '')} {t.get('owner', '')}", prev_toks)
+                for t in tasks
+            )
+            prev_iroom_hit = (
+                any(_mentions(f"{m.get('partNumber', '')} {m.get('description', '')} {m.get('openPo', '')}", prev_toks) for m in materials)
+                or any(_mentions(f"{o.get('workCenter', '')} {o.get('machineId', '')} {o.get('vibrationSensor', '')}", prev_toks) for o in operations)
+                or any(_mentions(f"{d.get('dwgNumber', '')} {d.get('title', '')}", prev_toks) for d in drawings)
+            )
+            in_scope = _query_in_scope(prev_user, prev_sops, prev_task_hit, prev_iroom_hit, False)
+
+    if not in_scope:
+        is_id = any(w in re.findall(r"[a-z]+", q_lower) for w in ("siapa", "apa", "apakah", "bagaimana", "dimana", "kapan", "berapa", "yang", "tadi", "besok", "tolong"))
+        oos_reply = (
+            "Maaf, MDIP Copilot hanya menjawab pertanyaan seputar jadwal proyek aktif, data shop-floor IRoom, dan SOP yang terindeks."
+            if is_id
+            else "I can only answer questions about the active project schedule, shop-floor IRoom streams, and indexed SOPs."
+        )
+        return {
+            "success": True,
+            "reply": oos_reply,
+            "citations": [],
+            "confidence": 0.0,
+            "is_grounded": False,
+            "llm_enhanced": False,
+            "model": None,
+            "llm_error": None,
+            "external_ai_allowed": allow_external_ai,
+            "source_documents_indexed": len(sops),
+        }
 
     sections = (sop_sections + context_sections) if direct_sop_hit else (context_sections + sop_sections)
 
