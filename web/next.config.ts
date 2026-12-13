@@ -10,7 +10,8 @@ if (process.env.VERCEL_ENV === "production") {
 }
 
 const supabaseOrigin = URL.parse(process.env.NEXT_PUBLIC_SUPABASE_URL || "")?.origin || "";
-const apiOrigin = URL.parse(process.env.NEXT_PUBLIC_API_URL || "")?.origin || "";
+// Same fallback as src/lib/api/client.ts, so a build without the variable can still reach the local API.
+const apiOrigin = URL.parse(process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000")?.origin || "";
 const connectSources = ["'self'", supabaseOrigin, apiOrigin, "https://*.supabase.co"]
   .filter(Boolean)
   .join(" ");
