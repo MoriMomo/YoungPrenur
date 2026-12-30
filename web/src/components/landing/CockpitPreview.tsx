@@ -1,130 +1,114 @@
-import React from "react";
-import { LinkButton } from "@/components/ui/Button";
-import { useT } from "@/lib/i18n";
-import { Words } from "./Words";
-import { InspectionRow, TONE_BAR, verdictFor } from "./inspection";
+"use client";
 
-/**
- * A read-only slice of the cockpit's critical-path view, drawn from the same rows as the inspection table,
- * so visitors see what "Open live cockpit" leads to. Clicking a bar opens that task's drawer in the table.
- */
+import React, { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n";
+import { LinkButton } from "@/components/ui/Button";
+import { CountUp } from "@/components/ui/CountUp";
+import { Scene3D, useScene } from "@/components/three/Scene3D";
+import { InspectionRow, rowsForScene, toSceneTask, verdictFor } from "./inspection";
+
+/** The dashboard's critical-path view of the same rows as the inspection table. Picking a bar opens that task's drawer. */
 export function CockpitPreview({
   rows,
   selected,
+  revision,
   onSelect,
 }: {
   rows: InspectionRow[];
   selected: string | null;
+  /** Changes with every inspected schedule, so the bars fill in again. */
+  revision: number;
   onSelect: (code: string) => void;
 }) {
   const t = useT();
-  const horizon = Math.max(1, ...rows.map((r) => r.start + Math.max(r.planned, r.forecast)));
-  const pct = (days: number) => `${(days / horizon) * 100}%`;
-  const hold = rows.filter((r) => verdictFor(r).tone === "hold").length;
-  const critical = rows.filter((r) => r.critical).length;
+  const board = useScene();
+  // A figure stays pressed until another task is opened.
+  const [figure, setFigure] = useState<{ id: string; selected: string | null } | null>(null);
+  const shown = rowsForScene(rows, 12);
+  const isHold = (r: InspectionRow) => verdictFor(r).tone === "hold";
+  const isLate = (r: InspectionRow) => r.forecast > r.planned;
   const slip = rows.reduce((sum, r) => sum + Math.max(0, r.forecast - r.planned), 0);
-  const ticks = Array.from({ length: 5 }, (_, i) => Math.round((horizon * i) / 4));
   const d = t("d", "h");
 
+  const at = shown.findIndex((r) => r.code === selected);
+  useEffect(() => {
+    board.select(...(at >= 0 ? [at] : []));
+  }, [board, at]);
+
+  const figures = [
+    { id: "hold", value: rows.filter(isHold).length, format: (n: number) => `${n}/${rows.length}`, label: t("Tasks on hold", "Tugas ditahan"), match: isHold },
+    { id: "critical", value: rows.filter((r) => r.critical).length, format: String, label: t("Set the finish date", "Menentukan tanggal selesai"), match: (r: InspectionRow) => Boolean(r.critical) },
+    { id: "late", value: slip, format: (n: number) => `+${n} ${d}`, label: t("Expected delay", "Perkiraan terlambat"), match: isLate },
+  ];
+
   return (
-    <section aria-labelledby="cockpit-title" className="border-t border-rule-strong px-5 py-12 sm:px-8">
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 id="cockpit-title" className="font-display text-[34px] font-bold leading-tight text-ink">
-            <Words>{t("Inside the dashboard", "Di dalam dasbor")}</Words>
-          </h2>
-          <p className="mt-2 max-w-[34rem] text-sm leading-relaxed text-ink-2">
-            {t(
-              "The same schedule as a timeline, the way planners see it. Red bars are tasks on hold; select a bar to see why.",
-              "Jadwal yang sama dalam bentuk garis waktu, seperti yang dilihat perencana. Batang merah adalah tugas yang ditahan; pilih batang untuk melihat alasannya."
-            )}
-          </p>
-        </div>
-        <LinkButton href="/dashboard" variant="secondary" size="lg">
-          {t("Sign in to the dashboard", "Masuk ke dasbor")}
-        </LinkButton>
-      </div>
-
-      <div className="mt-6 border border-rule-strong bg-sheet">
-        <dl className="grid grid-cols-3 divide-x divide-rule border-b border-rule-strong">
-          {[
-            { label: t("Tasks on hold", "Tugas ditahan"), value: `${hold}/${rows.length}` },
-            { label: t("Set the finish date", "Menentukan tanggal selesai"), value: `${critical}` },
-            { label: t("Expected delay", "Perkiraan terlambat"), value: `+${slip} ${d}` },
-          ].map((k) => (
-            <div key={k.label} className="px-4 py-3 sm:px-5">
-              <dt className="text-xs text-ink-3">{k.label}</dt>
-              <dd className="mt-0.5 whitespace-nowrap font-mono-numbers text-lg text-ink sm:text-2xl">{k.value}</dd>
-            </div>
-          ))}
-        </dl>
-
-        <div className="px-4 py-4 sm:px-5">
-          <div className="grid grid-cols-[5.5rem_1fr] gap-x-3 text-xs text-ink-3 sm:grid-cols-[13rem_1fr]">
-            <span>{t("Task", "Tugas")}</span>
-            <div className="relative h-4 font-mono-numbers" aria-hidden="true">
-              {ticks.map((tick, i) => (
-                <span
-                  key={i}
-                  className={`absolute top-0 ${i === 0 ? "" : i === ticks.length - 1 ? "-translate-x-full" : "-translate-x-1/2"}`}
-                  style={{ left: pct(tick) }}
-                >
-                  {d}
-                  {tick}
-                </span>
-              ))}
-            </div>
+    <section aria-labelledby="cockpit-title" className="on-royal bg-stamp pb-16 pt-20 text-white sm:pt-24">
+      <div className="wrap">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-8">
+          <div>
+            <h2 id="cockpit-title" className="title-2">
+              {t("Inside the dashboard", "Di dalam dasbor")}
+            </h2>
+            <p className="lead text-white">
+              {t(
+                "The same schedule as a timeline, the way planners see it. Red bars are tasks on hold; select a bar to see why.",
+                "Jadwal yang sama dalam bentuk garis waktu, seperti yang dilihat perencana. Batang merah adalah tugas yang ditahan; pilih batang untuk melihat alasannya."
+              )}
+            </p>
           </div>
-
-          <ul className="mt-1 space-y-1">
-            {rows.map((r) => {
-              const v = verdictFor(r);
-              const active = selected === r.code;
-              return (
-                <li key={r.code}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(r.code)}
-                    aria-pressed={active}
-                    aria-label={t(
-                      `${r.code} ${r.task}: starts day ${r.start}, planned ${r.planned} days, forecast ${r.forecast} days, ${v.label}`,
-                      `${r.code} ${t(r.task)}: mulai hari ${r.start}, rencana ${r.planned} hari, prakiraan ${r.forecast} hari, ${t(v.label)}`
-                    )}
-                    className={`grid w-full cursor-pointer grid-cols-[5.5rem_1fr] items-center gap-x-3 rounded-sm py-1.5 text-left transition-colors sm:grid-cols-[13rem_1fr] ${
-                      active ? "bg-stamp-wash" : "hover:bg-paper"
-                    }`}
-                  >
-                    <span className="truncate pl-1 text-xs text-ink">
-                      <span className="font-mono-numbers text-ink-3">{r.code.replace("WBS-", "")}</span>
-                      <span className="hidden sm:inline"> {t(r.task)}</span>
-                    </span>
-                    <span className="relative block h-5" aria-hidden="true">
-                      {/* Planned duration: hairline outline; forecast: solid bar in the verdict's colour */}
-                      <span
-                        className="absolute top-0 h-full border border-dashed border-ink-3"
-                        style={{ left: pct(r.start), width: pct(r.planned) }}
-                      />
-                      <span
-                        data-gantt-bar
-                        className={`absolute top-1 h-3 origin-left ${TONE_BAR[v.tone]} ${v.tone === "neutral" ? "opacity-40" : ""}`}
-                        style={{ left: pct(r.start), width: pct(r.forecast) }}
-                      />
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-
-          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-3">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-3 w-5 border border-dashed border-ink-3" aria-hidden="true" /> {t("Planned", "Rencana")}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-2 w-5 bg-hold" aria-hidden="true" /> {t("Forecast, coloured by verdict", "Prakiraan, diwarnai sesuai putusan")}
-            </span>
-          </p>
+          <LinkButton href="/dashboard" variant="light" size="lg">
+            {t("Sign in to the dashboard", "Masuk ke dasbor")}
+          </LinkButton>
         </div>
+
+        <div className="mt-12 flex flex-wrap gap-x-[76px] gap-y-6" role="group" aria-label={t("Highlight tasks on the timeline", "Sorot tugas di garis waktu")}>
+          {figures.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={figure?.id === f.id && figure.selected === selected}
+              onClick={() => {
+                setFigure({ id: f.id, selected });
+                board.select(...shown.flatMap((r, i) => (f.match(r) ? [i] : [])));
+              }}
+              className="cursor-pointer border-b-4 border-white/30 pb-2 text-left transition-[translate,border-color] duration-200 hover:-translate-y-1 hover:border-white focus-visible:outline-white aria-pressed:-translate-y-1 aria-pressed:border-white"
+            >
+              <b className="block text-[44px] font-bold leading-[1.15] sm:text-[64px]">
+                <CountUp value={f.value} format={f.format} />
+              </b>
+              <span className="text-base">{f.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <Scene3D
+          name="gantt"
+          control={board}
+          introKey={revision}
+          params={{ tasks: shown.map((r, i) => toSceneTask(r, i, t)), day: d }}
+          onPick={(i) => {
+            setFigure(null);
+            onSelect(shown[Number(i)].code);
+          }}
+          className="mt-4 h-[300px] sm:h-[clamp(430px,40vw,560px)]"
+        />
+        <p className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+          <span className="inline-flex items-center gap-3">
+            <span className="h-4 w-[34px] border-2 border-dashed border-white" aria-hidden="true" />
+            {t("Planned", "Rencana")}
+          </span>
+          <span className="inline-flex items-center gap-3">
+            <span className="flex h-4 w-[34px] border-2 border-white" aria-hidden="true">
+              <span className="flex-1 bg-[#d9382c]" />
+              <span className="flex-1 bg-[#e09a1a]" />
+              <span className="flex-1 bg-[#22a062]" />
+            </span>
+            {t("Forecast, coloured by verdict", "Prakiraan, diwarnai sesuai putusan")}
+          </span>
+          {shown.length < rows.length && (
+            <span>{t(`The ${shown.length} riskiest of ${rows.length} tasks`, `${shown.length} tugas paling berisiko dari ${rows.length}`)}</span>
+          )}
+        </p>
       </div>
     </section>
   );

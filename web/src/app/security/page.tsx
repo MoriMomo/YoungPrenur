@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Security and data · MDIP",
+  title: "Security and data | MDIP",
   description: "How MDIP handles plant schedules, SOPs and decisions: workspaces, sign-in, uploads, AI processing and the audit log.",
 };
 
@@ -44,12 +44,12 @@ const EN = (
       <p>Delay-risk scores come from MDIP&apos;s own model, which runs on the MDIP server in both modes.</p>
       <ul>
         <li>
-          <strong className="font-medium text-ink">Cloud mode:</strong> PDF and Word schedules may be read by DeepSeek
+          <strong className="font-semibold">Cloud mode:</strong> PDF and Word schedules may be read by DeepSeek
           (text files) or Google Gemini (scanned PDFs), and Copilot questions with the SOP clauses they retrieve may be
           answered by DeepSeek or Gemini.
         </li>
         <li>
-          <strong className="font-medium text-ink">On-premises mode:</strong> the MDIP server reads documents and
+          <strong className="font-semibold">On-premises mode:</strong> the MDIP server reads documents and
           answers Copilot questions itself, without sending them to an outside AI service. With a dedicated deployment
           inside your network, schedules and SOPs never leave it.
         </li>
@@ -112,11 +112,11 @@ const ID = (
       <p>Nilai risiko keterlambatan berasal dari model MDIP sendiri, yang berjalan di server MDIP pada kedua mode.</p>
       <ul>
         <li>
-          <strong className="font-medium text-ink">Mode cloud:</strong> jadwal PDF dan Word dapat dibaca DeepSeek (file
+          <strong className="font-semibold">Mode cloud:</strong> jadwal PDF dan Word dapat dibaca DeepSeek (file
           berteks) atau Google Gemini (PDF hasil pindai), dan pertanyaan Copilot beserta klausul SOP yang diambilnya dapat dijawab DeepSeek atau Gemini.
         </li>
         <li>
-          <strong className="font-medium text-ink">Mode on-premises:</strong> server MDIP membaca dokumen dan menjawab
+          <strong className="font-semibold">Mode on-premises:</strong> server MDIP membaca dokumen dan menjawab
           pertanyaan Copilot sendiri, tanpa mengirimnya ke layanan AI luar. Dengan deployment khusus di dalam jaringan
           Anda, jadwal dan SOP tidak pernah keluar dari jaringan itu.
         </li>

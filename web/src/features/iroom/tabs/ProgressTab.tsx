@@ -1,99 +1,57 @@
 "use client";
 
 import React from "react";
-import { MessageSquareText } from "lucide-react";
 import { ProjectProgressItem } from "@/types";
-import { IRoomTable } from "../IRoomTable";
+import { cellFor } from "@/components/three/types";
+import { RiskBar } from "@/components/ui/RiskBar";
+import { Verdict, VerdictTone } from "@/components/ui/Verdict";
 import { useT } from "@/lib/i18n";
+import { RecordName } from "../IRoomTable";
+import { station, StreamProps, StreamView } from "../StreamView";
 
-interface ProgressTabProps {
-  searchQuery: string;
-  handleInspectWithAI: (entityName: string, detail: string) => void;
-  projects: ProjectProgressItem[];
-}
+const TONE: Record<ProjectProgressItem["status"], VerdictTone> = { "Critical Risk": "hold", Delayed: "warn", "On Schedule": "pass" };
 
-export function ProgressTab({ searchQuery, handleInspectWithAI, projects }: ProgressTabProps) {
+export function ProgressTab({ rows, search, onAsk }: StreamProps<ProjectProgressItem>) {
   const t = useT();
+  const behind = (p: ProjectProgressItem) =>
+    p.delayVarianceDays > 0 ? t(`${p.delayVarianceDays} ${p.delayVarianceDays === 1 ? "day" : "days"} behind`, `mundur ${p.delayVarianceDays} hari`) : t("on time", "tepat waktu");
   return (
-    <IRoomTable
-      headers={[
-        "Project & Customer",
-        "Current WBS Stage",
-        "Progress",
-        "Slippage",
-        "Status",
-        "Copilot Action",
+    <StreamView
+      rows={rows}
+      matches={(p) => `${p.name} ${p.customer} ${p.projectCode}`.toLowerCase().includes(search)}
+      tone={(p) => TONE[p.status]}
+      scene={(shown) => ({
+        name: "line",
+        params: { tasks: shown.map((p, i) => station(p.projectCode, TONE[p.status], t(`${p.progressPercent}% done`, `${p.progressPercent}% selesai`), cellFor(p.currentMilestone, i))) },
+      })}
+      sceneClass={`${rows.length > 3 ? "h-[440px]" : "h-[330px]"} sm:h-[330px]`}
+      columns={[
+        { label: t("Project", "Proyek"), cell: (p) => <RecordName title={p.name} sub={`${p.projectCode}, ${p.customer}`} /> },
+        { label: t("Now at", "Tahap saat ini"), cell: (p) => p.currentMilestone },
+        {
+          label: t("Progress", "Progres"),
+          cell: (p) => (
+            <span className="flex items-center gap-3">
+              <span className="w-24 shrink-0">
+                <RiskBar pct={p.progressPercent} tone="info" />
+              </span>
+              {p.progressPercent}%
+            </span>
+          ),
+        },
+        { label: t("Schedule", "Jadwal"), cell: behind },
+        { label: "Status", cell: (p) => <Verdict tone={TONE[p.status]}>{t(p.status)}</Verdict> },
       ]}
-    >
-      {projects
-            .filter(
-              (p) =>
-                p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                p.customer.toLowerCase().includes(searchQuery.toLowerCase())
-            )
-            .map((prj) => (
-              <tr key={prj.id} className="hover:bg-paper transition-colors">
-                <td className="py-3 px-3">
-                  <div className="font-medium text-ink">{prj.name}</div>
-                  <div className="text-xs text-ink-3">
-                    {prj.customer} · {prj.projectCode}
-                  </div>
-                </td>
-                <td className="py-3 px-3 font-medium text-ink-2">
-                  {prj.currentMilestone}
-                </td>
-                <td className="py-3 px-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-20 h-2 bg-rule rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-stamp rounded-full"
-                        style={{ width: `${prj.progressPercent}%` }}
-                      />
-                    </div>
-                    <span className="font-medium font-mono-numbers text-ink">
-                      {prj.progressPercent}%
-                    </span>
-                  </div>
-                </td>
-                <td className="py-3 px-3 font-mono-numbers">
-                  <span
-                    className={`font-medium ${
-                      prj.delayVarianceDays > 0 ? "text-hold" : "text-pass"
-                    }`}
-                  >
-                    {prj.delayVarianceDays > 0 ? `+${prj.delayVarianceDays}${t("d", " h")}` : t("On Time")}
-                  </span>
-                </td>
-                <td className="py-3 px-3">
-                  <span
-                    className={`inline-block px-2 py-0.5 rounded text-xs font-medium border ${
-                      prj.status === "Critical Risk"
-                        ? "bg-hold-wash text-hold border-hold-line"
-                        : prj.status === "Delayed"
-                        ? "bg-warn-wash text-warn border-warn-line"
-                        : "bg-pass-wash text-pass border-pass-line"
-                    }`}
-                  >
-                    {t(prj.status)}
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleInspectWithAI(
-                        prj.name,
-                        `Milestone ${prj.currentMilestone}, slippage +${prj.delayVarianceDays}d, customer ${prj.customer}`
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stamp hover:bg-stamp-deep text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    <MessageSquareText className="w-3 h-3 text-stamp" />
-                    <span>{t("Audit WBS")}</span>
-                  </button>
-                </td>
-              </tr>
-            ))}
-    </IRoomTable>
+      lead={(p) => ({
+        name: `${p.projectCode}, ${p.name}`,
+        text: t(
+          `${p.progressPercent}% done and ${behind(p)}, now at ${p.currentMilestone}.`,
+          `Selesai ${p.progressPercent}% dan ${behind(p)}, kini di tahap ${p.currentMilestone}.`
+        ),
+        note: t(`${p.customer}, due ${p.targetCompletion}`, `${p.customer}, target ${p.targetCompletion}`),
+      })}
+      action={t("Audit WBS", "Audit WBS")}
+      onAction={(p) => onAsk(p.name, `Milestone ${p.currentMilestone}, slippage +${p.delayVarianceDays}d, customer ${p.customer}`)}
+    />
   );
 }

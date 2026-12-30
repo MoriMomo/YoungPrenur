@@ -1,22 +1,15 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import {
-  readStoredUserSchedule,
-  useDashboard,
-  writeStoredUserSchedule,
-} from "@/features/workspace/dashboard-context";
+import { readStoredUserSchedule, useDashboard, writeStoredUserSchedule } from "@/features/workspace/dashboard-context";
 import { ScheduleUploader } from "@/features/scheduler/ScheduleUploader";
 import { GanttTimeline } from "@/features/scheduler/GanttTimeline";
 import { DeviationTable } from "@/features/scheduler/DeviationTable";
 import { ModelCardStrip } from "@/features/risks/ModelCardStrip";
-import {
-  DEFAULT_MODEL_CARD,
-  fetchDecisionActions,
-  fetchDelayRiskPrediction,
-  fetchMlModelCard,
-  MlModelCard,
-} from "@/lib/api";
+import { rowFromTask, rowsForScene, toSceneTask, verdictFor } from "@/components/landing/inspection";
+import { Scene3D, useScene } from "@/components/three/Scene3D";
+import { CountUp } from "@/components/ui/CountUp";
+import { DEFAULT_MODEL_CARD, fetchDecisionActions, fetchDelayRiskPrediction, fetchMlModelCard, MlModelCard } from "@/lib/api";
 import { DelayRiskPrediction, WbsTask, RiskDriver } from "@/types";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useT } from "@/lib/i18n";
@@ -32,7 +25,11 @@ export default function SchedulerPage() {
   const [overallRisk, setOverallRisk] = useState<number | null>(null);
   const [slippageDays, setSlippageDays] = useState<number | null>(null);
   const [methodology, setMethodology] = useState<string | null>(null);
+  const [p80Days, setP80Days] = useState<number | null>(null);
   const [drivers, setDrivers] = useState<RiskDriver[]>([]);
+  const [picked, setPicked] = useState<string | null>(null);
+  /** Counts loaded schedules, so the 3D views build up again for each new one. */
+  const [revision, setRevision] = useState(0);
   const [modelCard, setModelCard] = useState<MlModelCard>(DEFAULT_MODEL_CARD);
 
   const applyPrediction = (pred: DelayRiskPrediction) => {
@@ -43,8 +40,11 @@ export default function SchedulerPage() {
     setTasks(pred.tasks || []);
     setOverallRisk(pred.overall_delay_probability);
     setSlippageDays(pred.estimated_project_slippage_days);
+    setP80Days(pred.p80_slippage_days ?? null);
     setMethodology(pred.methodology);
     setDrivers(pred.risk_drivers || []);
+    setPicked(null);
+    setRevision((n) => n + 1);
   };
 
   useEffect(() => {
@@ -84,10 +84,7 @@ export default function SchedulerPage() {
   }) => {
     if (data?.source === "backend") {
       // Backend scored the uploaded schedule; pull the updated analysis and computed decisions.
-      const [pred, freshActions] = await Promise.all([
-        fetchDelayRiskPrediction(),
-        fetchDecisionActions(),
-      ]);
+      const [pred, freshActions] = await Promise.all([fetchDelayRiskPrediction(), fetchDecisionActions()]);
       if (pred) {
         const mergedPred = {
           ...pred,
@@ -104,17 +101,9 @@ export default function SchedulerPage() {
       return;
     }
     if (data?.tasks && data.tasks.length > 0) {
-      const cleanName = data.filename
-        ? data.filename.replace(/\.(csv|xlsx|xlsm|xls|xer|xml|pdf|docx|doc)$/i, "").replace(/_/g, " ")
-        : "Uploaded schedule";
-      const totalSlip = data.tasks.reduce(
-        (acc, t) => acc + Math.max(0, t.actualDays - t.plannedDays),
-        0
-      );
-      const avgRisk =
-        Math.round(
-          (data.tasks.reduce((acc, t) => acc + t.delayRisk, 0) / data.tasks.length) * 1000
-        ) / 10;
+      const cleanName = data.filename ? data.filename.replace(/\.(csv|xlsx|xlsm|xls|xer|xml|pdf|docx|doc)$/i, "").replace(/_/g, " ") : "Uploaded schedule";
+      const totalSlip = data.tasks.reduce((acc, t) => acc + Math.max(0, t.actualDays - t.plannedDays), 0);
+      const avgRisk = Math.round((data.tasks.reduce((acc, t) => acc + t.delayRisk, 0) / data.tasks.length) * 1000) / 10;
       const localPred: DelayRiskPrediction = {
         source: "upload",
         filename: data.filename,
@@ -123,29 +112,37 @@ export default function SchedulerPage() {
         project_name: cleanName,
         overall_delay_probability: avgRisk,
         critical_path_tasks_count: data.tasks.filter((t) => t.critical).length,
-        high_risk_tasks_count: data.tasks.filter((t) => t.riskLevel === "HIGH" || t.delayRisk >= 0.6).length,
+        high_risk_tasks_count: data.tasks.filter((t) => verdictFor(rowFromTask(t)).tone === "hold").length,
         estimated_project_slippage_days: Math.round(totalSlip * 10) / 10,
         risk_drivers: [],
         tasks: data.tasks,
-        methodology:
-          "Local CSV parse (backend offline — connect MDIP service for CPM + XGBoost scoring)",
+        methodology: "Local CSV parse (backend offline — connect MDIP service for CPM + XGBoost scoring)",
       };
       applyPrediction(localPred);
       writeStoredUserSchedule(localPred, userId);
     }
   };
 
+  const path = useScene();
+  const drums = rowsForScene(tasks.map(rowFromTask), 8);
+  const at = drums.findIndex((r) => r.code === picked);
+  useEffect(() => {
+    path.select(...(at >= 0 ? [at] : []));
+  }, [path, at]);
+  // A schedule parsed in the browser has no simulation behind it.
+  const simulated = /monte carlo/i.test(methodology ?? "");
+
   return (
-    <div className="space-y-6">
+    <>
       <PageHeader
-        title={tr("Scheduler and delay risk", "Penjadwal dan risiko keterlambatan")}
+        title={tr("Critical path scheduler", "Penjadwal jalur kritis")}
         description={tr(
-          "Normalises CSV, Excel, PDF and Word schedules into WBS work packages, traces the critical path and scores each task's slippage risk.",
-          "Menormalkan jadwal CSV, Excel, PDF, dan Word menjadi paket kerja WBS, menelusuri jalur kritis, dan menilai risiko kemunduran tiap tugas."
+          "MDIP reads your schedule, works out when each task can start and how much it can slip, then passes a late task's delay on to the tasks that depend on it.",
+          "MDIP membaca jadwal Anda, menghitung kapan tiap tugas bisa mulai dan seberapa jauh boleh mundur, lalu meneruskan keterlambatan ke tugas yang bergantung padanya."
         )}
       />
 
-      <div>
+      <div className="mt-8">
         <ScheduleUploader
           activeFilename={activeFilename}
           activeTaskCount={tasks.length}
@@ -157,104 +154,109 @@ export default function SchedulerPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white rounded-xl border border-rule p-5">
-          <div className="flex items-start justify-between gap-2 mb-3">
-            <div>
-              <h2 className="font-display text-[20px] font-bold leading-tight text-ink">
-                {tr("Delay-Risk Probability Summary", "Ringkasan Peluang Risiko Terlambat")}
-              </h2>
-              <p className="text-xs text-ink-3">
-                {projectName || tr("No schedule uploaded", "Belum ada jadwal diunggah")}
-              </p>
+      {tasks.length > 0 && (
+        <>
+          <section aria-labelledby="path-title" className="mt-14">
+            <h2 id="path-title" className="section-title">
+              {projectName || tr("Critical path", "Jalur kritis")}
+            </h2>
+            <p className="mt-1 text-sm text-ink-2">
+              {tr("A taller drum is a longer task; its colour is the verdict.", "Tabung lebih tinggi berarti tugas lebih lama; warnanya adalah putusan.")}
+              {drums.length < tasks.length &&
+                ` ${tr(`Showing the ${drums.length} riskiest of ${tasks.length}.`, `Menampilkan ${drums.length} yang paling berisiko dari ${tasks.length}.`)}`}
+            </p>
+            <Scene3D
+              name="cpm"
+              control={path}
+              introKey={revision}
+              params={{ tasks: drums.map((r, i) => toSceneTask(r, i, tr)), days: tr("days", "hari") }}
+              onPick={(i) => setPicked(drums[Number(i)].code)}
+              className="mt-5 h-[280px] overflow-hidden rounded-xl bg-sheet-sunk sm:h-[390px]"
+            />
+            <DeviationTable tasks={tasks} selected={picked} onSelect={(code) => setPicked(code === picked ? null : code)} />
+          </section>
+
+          <section aria-labelledby="monte-carlo-title" className="mt-16">
+            <h2 id="monte-carlo-title" className="section-title">
+              {tr("Monte Carlo simulation", "Simulasi Monte Carlo")}
+            </h2>
+            <p className="mt-2 max-w-[70ch] text-ink-2">
+              {simulated
+                ? tr(
+                    "2,000 simulated runs turn task risk into project risk. The due date is the plan plus a 15% buffer.",
+                    "2.000 simulasi mengubah risiko tugas menjadi risiko proyek. Tenggat adalah rencana ditambah cadangan 15%."
+                  )
+                : tr(
+                    "Not simulated: this file was read in the browser because the MDIP service was offline. The figures are simple sums from the file.",
+                    "Belum disimulasikan: file ini dibaca di peramban karena layanan MDIP sedang offline. Angkanya hanya penjumlahan dari file."
+                  )}
+            </p>
+            <div className="mt-6 grid gap-x-10 gap-y-7 sm:grid-cols-3">
+              {[
+                {
+                  value: slippageDays ?? 0,
+                  format: (n: number) => `+${n.toFixed(1)}`,
+                  label: simulated
+                    ? tr("days late, typical run (P50)", "hari mundur, hasil tengah (P50)")
+                    : tr("days over plan in total", "hari melebihi rencana"),
+                },
+                ...(p80Days === null
+                  ? []
+                  : [
+                      {
+                        value: p80Days,
+                        format: (n: number) => `+${n.toFixed(1)}`,
+                        label: tr("days late or less in 8 of 10 runs (P80)", "hari mundur atau kurang di 8 dari 10 simulasi (P80)"),
+                      },
+                    ]),
+                {
+                  value: overallRisk ?? 0,
+                  format: (n: number) => `${n.toFixed(1)}%`,
+                  label: simulated ? tr("chance of missing the due date", "peluang melewati tenggat") : tr("average task risk", "rata-rata risiko tugas"),
+                },
+              ].map((f, i) => (
+                <p key={i} className="border-t-4 border-rule pt-3">
+                  <b className="block whitespace-nowrap text-[44px] leading-tight">
+                    <CountUp value={f.value} format={f.format} />
+                  </b>
+                  <span className="block max-w-[26ch] text-sm text-ink-2">{f.label}</span>
+                </p>
+              ))}
             </div>
-            {tasks.length > 0 && overallRisk !== null && (
-              <span className="px-2.5 py-1 rounded-lg text-xs font-medium bg-hold-wash text-hold border border-hold-line font-mono-numbers">
-                {tr("Risk:", "Risiko:")} {overallRisk}%
-              </span>
+
+            <h3 className="mt-9 text-lg font-semibold text-stamp-deep">{tr("What drives the risk", "Pemicu risiko")}</h3>
+            {drivers.length > 0 ? (
+              <ul className="mt-3 border-t border-rule">
+                {drivers.map((drv, idx) => (
+                  <li key={idx} className="grid gap-x-8 gap-y-0.5 border-b border-rule py-3.5 md:grid-cols-[minmax(0,2fr)_110px_minmax(0,3fr)]">
+                    <span className="font-semibold">{tr(drv.factor)}</span>
+                    <span className="tabular font-semibold text-stamp">{drv.weight}</span>
+                    <span className="text-sm text-ink-2">{drv.impact}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-ink-2">{tr("Shown once the MDIP service has scored the schedule.", "Muncul setelah layanan MDIP menilai jadwal.")}</p>
             )}
-          </div>
+          </section>
 
-          {tasks.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-rule-strong bg-paper px-4 py-6 text-xs leading-relaxed text-ink-2">
-              {tr(
-                "Upload a CSV, Excel, PDF, or Word (.docx) schedule above to compute critical-path slippage, Monte Carlo delay probability, and root-cause drivers — and make the document readable by Copilot.",
-                "Unggah jadwal CSV, Excel, PDF, atau Word (.docx) di atas untuk menghitung kemunduran jalur kritis, peluang terlambat Monte Carlo, dan akar penyebabnya — sekaligus membuat dokumen dapat dibaca Copilot."
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="text-3xl sm:text-4xl font-medium text-hold font-mono-numbers my-3">
-                +{(slippageDays ?? 0).toFixed(1)} {tr("Days Slippage", "Hari Mundur")}
-              </div>
-              <p className="text-xs text-ink-3 mb-4">
-                {tr(
-                  "Median (P50) project slippage across 2,000 Monte Carlo CPM runs from XGBoost task predictions.",
-                  "Median (P50) kemunduran proyek dari 2.000 simulasi CPM Monte Carlo berdasarkan prediksi tugas XGBoost."
-                )}
-              </p>
+          <GanttTimeline key={revision} tasks={tasks} baseRisk={overallRisk ?? 0} baseSlipDays={slippageDays ?? 0} />
+        </>
+      )}
 
-              <div className="pt-3 border-t border-rule-soft">
-                <div className="text-xs font-medium text-ink mb-2">
-                  {tr("Root-Cause Risk Drivers", "Akar Penyebab Risiko")}
-                </div>
-                {drivers.length > 0 ? (
-                  <ul className="text-xs text-ink-2 space-y-1.5 list-disc pl-4">
-                    {drivers.map((drv, idx) => (
-                      <li key={idx}>
-                        <span className="font-medium text-ink">
-                          {tr(drv.factor)} ({drv.weight})
-                        </span>{" "}
-                        — {drv.impact}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-xs text-ink-3">
-                    {tr("Root-cause SHAP risk drivers require the live MDIP backend service.", "Akar penyebab risiko SHAP memerlukan layanan backend MDIP yang aktif.")}
-                  </p>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="bg-white rounded-xl border border-rule p-5 flex flex-col justify-between gap-4">
-          <div className="space-y-3">
-            <h2 className="font-display text-[20px] font-bold leading-tight text-ink">{tr("Model provenance and validation", "Asal-usul dan validasi model")}</h2>
-            <p className="text-xs leading-relaxed text-ink-2">
-              <span className="font-medium text-ink">{tr("Method:", "Metode:")}</span>{" "}
-              {methodology ||
-                tr(
-                  "CPM + XGBoost delay-risk model + Monte Carlo simulation (upload a schedule to score)",
-                  "CPM + model risiko terlambat XGBoost + simulasi Monte Carlo (unggah jadwal untuk dinilai)"
-                )}
-            </p>
-
-            <p className="text-xs text-ink-2 leading-relaxed">
-              {tr(
-                `Trained on ${modelCard.n_real_tasks.toLocaleString()} real historical tasks across DSLIB project DAGs and 4TU CNC shop-floor routing orders, blended with ${(modelCard.n_tasks - modelCard.n_real_tasks).toLocaleString()} synthetic WBS tasks.`,
-                `Dilatih dengan ${modelCard.n_real_tasks.toLocaleString("id-ID")} tugas historis nyata dari DAG proyek DSLIB dan order routing lantai produksi CNC 4TU, dipadukan dengan ${(modelCard.n_tasks - modelCard.n_real_tasks).toLocaleString("id-ID")} tugas WBS sintetis.`
-              )}
-            </p>
-
-            <ModelCardStrip card={modelCard} />
-          </div>
-
-        </div>
-      </div>
-
-      <div>
-        <GanttTimeline
-          tasks={tasks}
-          baseRisk={overallRisk ?? 0}
-          baseSlipDays={slippageDays ?? 0}
-        />
-      </div>
-
-      <div>
-        <DeviationTable tasks={tasks} />
-      </div>
-    </div>
+      <section aria-labelledby="model-title" className="@container mt-16 border-t-2 border-rule pt-10">
+        <h2 id="model-title" className="section-title">
+          {tr("How far to trust the model", "Seberapa jauh model bisa dipercaya")}
+        </h2>
+        <p className="mb-8 mt-2 max-w-[75ch] text-ink-2">
+          {tr(
+            `Trained on ${modelCard.n_real_tasks.toLocaleString("en-US")} real tasks from DSLIB projects and 4TU CNC orders, mixed with ${(modelCard.n_tasks - modelCard.n_real_tasks).toLocaleString("en-US")} synthetic ones.`,
+            `Dilatih dengan ${modelCard.n_real_tasks.toLocaleString("id-ID")} tugas nyata dari proyek DSLIB dan order CNC 4TU, dicampur ${(modelCard.n_tasks - modelCard.n_real_tasks).toLocaleString("id-ID")} tugas sintetis.`
+          )}{" "}
+          {methodology && `${tr("Method:", "Metode:")} ${methodology}.`}
+        </p>
+        <ModelCardStrip card={modelCard} />
+      </section>
+    </>
   );
 }

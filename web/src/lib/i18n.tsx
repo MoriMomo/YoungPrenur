@@ -65,18 +65,18 @@ export function T({ en, id }: { en: React.ReactNode; id: React.ReactNode }) {
 export function LangSwitch({ className = "" }: { className?: string }) {
   const lang = useLang();
   return (
-    <div role="group" aria-label="Language / Bahasa" className={`flex rounded-md border border-rule-strong p-0.5 text-xs font-medium ${className}`}>
+    <div role="group" aria-label="Language / Bahasa" className={`inline-flex gap-1 rounded-[10px] bg-sheet-sunk p-1 text-sm font-semibold ${className}`}>
       {(["en", "id"] as const).map((l) => (
         <button
           key={l}
           type="button"
           aria-pressed={lang === l}
           onClick={() => setLang(l)}
-          className={`h-8 min-w-9 sm:h-7 sm:min-w-8 cursor-pointer rounded-sm px-2 uppercase transition-colors ${
-            lang === l ? "bg-ink text-sheet" : "text-ink-2 hover:text-ink"
+          className={`min-h-8 min-w-10 cursor-pointer rounded-sm px-2.5 transition-colors ${
+            lang === l ? "bg-stamp-deep text-white" : "text-ink-2 hover:text-ink"
           }`}
         >
-          {l}
+          {l.toUpperCase()}
         </button>
       ))}
     </div>

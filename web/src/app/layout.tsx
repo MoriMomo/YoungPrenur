@@ -1,23 +1,12 @@
 import type { Metadata } from "next";
-import { Public_Sans, Red_Hat_Mono, Sofia_Sans_Condensed } from "next/font/google";
+import { Poppins } from "next/font/google";
+import { SceneStage } from "@/components/three/Scene3D";
 import "./globals.css";
 
-// Body: an institutional workhorse face, like the print on an inspection certificate.
-const publicSans = Public_Sans({
+const poppins = Poppins({
   variable: "--font-body",
   subsets: ["latin"],
-});
-
-// Measured values: tabular mono with a slashed zero.
-const redHatMono = Red_Hat_Mono({
-  variable: "--font-data",
-  subsets: ["latin"],
-});
-
-const sofiaCondensed = Sofia_Sans_Condensed({
-  variable: "--font-sofia-condensed",
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const APP_DESCRIPTION =
@@ -46,11 +35,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${publicSans.variable} ${redHatMono.variable} ${sofiaCondensed.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col bg-paper text-ink antialiased">{children}</body>
+    <html lang="en" data-scroll-behavior="smooth" className={`${poppins.variable} h-full`}>
+      <body className="flex min-h-full flex-col">
+        {children}
+        <SceneStage />
+      </body>
     </html>
   );
 }

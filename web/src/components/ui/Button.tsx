@@ -1,33 +1,18 @@
 import React from "react";
 import Link from "next/link";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "light" | "outline";
 type Size = "sm" | "md" | "lg";
 
-const VARIANT: Record<Variant, string> = {
-  primary: "bg-stamp text-sheet hover:bg-stamp-deep border border-stamp hover:border-stamp-deep",
-  secondary: "bg-sheet text-ink border border-rule-strong hover:bg-sheet-sunk hover:border-ink-3",
-  ghost: "bg-transparent text-ink-2 border border-transparent hover:bg-sheet-sunk hover:text-ink",
-  danger: "bg-sheet text-hold border border-hold-line hover:bg-hold-wash",
-};
-
 const SIZE: Record<Size, string> = {
-  sm: "h-8 px-3 text-xs gap-1.5",
-  md: "h-9 px-3.5 text-sm gap-2",
-  lg: "h-11 px-5 text-[15px] gap-2",
+  sm: "min-h-10 px-4 py-1 text-xs [--depth:3px]",
+  md: "min-h-12 px-6 py-2 text-sm",
+  lg: "min-h-16 px-8 py-3 text-base [--depth:6px]",
 };
 
-/** One button for the whole product: certificate-crisp corners, stamp-blue primary. */
+/** One button for the whole product. `light` and `outline` are for blue grounds. */
 export function buttonClass(variant: Variant = "primary", size: Size = "md", extra = "") {
-  return [
-    "inline-flex items-center justify-center whitespace-nowrap rounded-md font-medium transition-colors",
-    "disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer select-none",
-    VARIANT[variant],
-    SIZE[size],
-    extra,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  return `btn btn-${variant} ${SIZE[size]} ${extra}`;
 }
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size };

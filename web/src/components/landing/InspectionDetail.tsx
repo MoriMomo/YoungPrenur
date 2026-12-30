@@ -1,10 +1,8 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowRight, Check } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import { Button } from "@/components/ui/Button";
-import { KNOWLEDGE_DOCS } from "@/lib/mock-data";
-import { Decision, InspectionRow, verdictFor } from "./inspection";
+import { TONE_TEXT } from "@/components/ui/Verdict";
+import { InspectionRow, verdictFor } from "./inspection";
 
 type T = ReturnType<typeof useT>;
 
@@ -32,10 +30,13 @@ function drawerCopy(row: InspectionRow, t: T): DrawerCopy {
   if (row.done) {
     return {
       heading: t("Completion record", "Catatan penyelesaian"),
-      footnote: t("Closed · excluded from active delay scoring", "Ditutup · tidak lagi dinilai risiko keterlambatannya"),
+      footnote: t("Closed, no longer scored for delay", "Ditutup, tidak lagi dinilai risiko keterlambatannya"),
       note:
         overrun > 0
-          ? t(`Finished +${overrun} d over plan (${row.planned} d → ${row.forecast} d)`, `Selesai +${overrun} h melebihi rencana (${row.planned} h → ${row.forecast} h)`)
+          ? t(
+              `Finished +${overrun} d over plan (${row.planned} d → ${row.forecast} d)`,
+              `Selesai +${overrun} h melebihi rencana (${row.planned} h → ${row.forecast} h)`
+            )
           : t(`Finished on plan (${row.planned} d)`, `Selesai sesuai rencana (${row.planned} h)`),
       next: t(
         "Its actual duration is used in every simulation, so any extra time still pushes the tasks after it. The decisions around it stay in the audit log.",
@@ -46,7 +47,7 @@ function drawerCopy(row: InspectionRow, t: T): DrawerCopy {
   }
   if (tone === "hold") {
     return {
-      heading: t(`Main reasons for the risk · ${pct}%`, `Alasan utama risiko · ${pct}%`),
+      heading: t(`Main reasons for the risk (${pct}%)`, `Alasan utama risiko (${pct}%)`),
       footnote: shap,
       note: null,
       next:
@@ -69,7 +70,7 @@ function drawerCopy(row: InspectionRow, t: T): DrawerCopy {
   }
   if (tone === "warn") {
     return {
-      heading: t(`Reasons to watch · ${pct}%`, `Alasan yang perlu dipantau · ${pct}%`),
+      heading: t(`Reasons to watch (${pct}%)`, `Alasan yang perlu dipantau (${pct}%)`),
       footnote: shap,
       note: overrun === 0 ? onPlan : null,
       next: t(
@@ -81,7 +82,10 @@ function drawerCopy(row: InspectionRow, t: T): DrawerCopy {
   }
   const drivers = row.drivers?.length ?? 0;
   return {
-    heading: drivers > 0 ? t(`Small remaining risks · ${pct}%`, `Risiko kecil yang tersisa · ${pct}%`) : t(`Low delay risk · ${pct}%`, `Risiko terlambat rendah · ${pct}%`),
+    heading:
+      drivers > 0
+        ? t(`Small remaining risks (${pct}%)`, `Risiko kecil yang tersisa (${pct}%)`)
+        : t(`Low delay risk (${pct}%)`, `Risiko terlambat rendah (${pct}%)`),
     footnote:
       drivers > 0
         ? t("Too small to raise an alert", "Terlalu kecil untuk memicu peringatan")
@@ -101,17 +105,20 @@ function drawerCopy(row: InspectionRow, t: T): DrawerCopy {
   };
 }
 
-/** The drawer under an inspection row: the schedule facts and model drivers behind its verdict. */
+export type SopQuote = { code: string; clause?: string; text?: string };
+
+/** Why a task got its verdict: the schedule facts, the model's reasons and the next step. */
 export function InspectionDetail({
   row,
-  id,
-  decision,
-  onDecide,
+  sop,
+  className = "",
+  children,
 }: {
   row: InspectionRow;
-  id: string;
-  decision?: Decision;
-  onDecide?: (decision: Decision) => void;
+  sop?: SopQuote;
+  className?: string;
+  /** Controls for deciding on the task; a link to the scheduler takes their place when there are none. */
+  children?: React.ReactNode;
 }) {
   const t = useT();
   const { tone } = verdictFor(row);
@@ -120,133 +127,71 @@ export function InspectionDetail({
   const drivers = row.done ? [] : (row.drivers ?? []).slice(0, tone === "pass" ? 2 : 3);
   const positive = row.done || tone === "pass";
   const d = t("d", "h");
-  const actionable = !row.done && (tone === "hold" || tone === "warn");
-  // The clause text comes from the sample knowledge base; record content is not translated.
-  const sop = row.sop && {
-    ...row.sop,
-    text: KNOWLEDGE_DOCS.find((doc) => doc.code === row.sop?.code)?.sections.find((s) => s.clause === row.sop?.clause)?.content,
-  };
+
+  const facts: { label: string; value: string; big?: boolean; late?: boolean }[] = [
+    {
+      label: t("Planned to forecast", "Rencana ke prakiraan"),
+      value: t(`${row.planned} to ${row.forecast} days`, `${row.planned} ke ${row.forecast} hari`),
+      big: true,
+    },
+    { label: t("Extra time", "Tambahan waktu"), value: overrun > 0 ? `+${overrun} ${d}` : t("none", "tidak ada"), late: overrun > 0 },
+    { label: t("Starts on", "Mulai pada"), value: t(`day ${row.start}`, `hari ${row.start}`) },
+    ...(row.upstreamSlip ? [{ label: t("Pushed by earlier tasks", "Terdorong tugas sebelumnya"), value: `+${row.upstreamSlip} ${d}` }] : []),
+    { label: t("Spare time", "Cadangan waktu"), value: row.float === null ? "n/a" : `${row.float} ${d}` },
+    { label: t("Sets the finish date", "Menentukan tanggal selesai"), value: row.critical ? t("yes", "ya") : t("no", "tidak") },
+    ...(row.workCenter ? [{ label: t("Work station", "Stasiun kerja"), value: t(row.workCenter) }] : []),
+  ];
 
   return (
-    <div id={id} className="grid gap-5 border-l-2 border-stamp bg-paper px-4 py-4 text-sm sm:grid-cols-3 sm:px-5">
-      <div>
-        <p className="text-xs font-medium text-ink-3">{t("Schedule facts", "Fakta jadwal")}</p>
-        <dl className="mt-2 space-y-1.5 text-ink-2 [&_dd]:font-mono-numbers [&_dd]:text-ink [&>div]:flex [&>div]:justify-between [&>div]:gap-3">
-          <div>
-            <dt>{t("Starts on", "Mulai pada")}</dt>
-            <dd>{t(`day ${row.start}`, `hari ${row.start}`)}</dd>
-          </div>
-          <div>
-            <dt>{t("Planned → forecast", "Rencana → prakiraan")}</dt>
-            <dd>
-              {row.planned} {d} → {row.forecast} {d}
-            </dd>
-          </div>
-          <div>
-            <dt>{t("Extra time", "Tambahan waktu")}</dt>
-            <dd className={overrun > 0 ? "font-semibold text-hold" : ""}>{overrun > 0 ? `+${overrun} ${d}` : t("none", "tidak ada")}</dd>
-          </div>
-          {row.upstreamSlip ? (
-            <div>
-              <dt>{t("Pushed by earlier tasks", "Terdorong tugas sebelumnya")}</dt>
-              <dd>
-                +{row.upstreamSlip} {d}
-              </dd>
-            </div>
-          ) : null}
-          <div>
-            <dt>{t("Spare time", "Cadangan waktu")}</dt>
-            <dd>{row.float === null ? "n/a" : `${row.float} ${d}`}</dd>
-          </div>
-          <div>
-            <dt>{t("Sets the finish date", "Menentukan tanggal selesai")}</dt>
-            <dd>{row.critical ? t("yes", "ya") : t("no", "tidak")}</dd>
-          </div>
-          {row.workCenter && (
-            <div>
-              <dt>{t("Work station", "Stasiun kerja")}</dt>
-              <dd>{t(row.workCenter)}</dd>
-            </div>
-          )}
-        </dl>
-      </div>
-
-      <div>
-        <p className="text-xs font-medium text-ink-3">{copy.heading}</p>
-        {drivers.length > 0 && (
-          <ol className="mt-2 space-y-1.5">
-            {drivers.map((dr, i) => (
-              <li key={dr} className="flex gap-2.5 text-ink">
-                <span className="font-mono-numbers text-xs leading-5 text-ink-3">{String(i + 1).padStart(2, "0")}</span>
-                {t(dr)}
-              </li>
+    // Sized by its container: the dashboard column is narrower than the landing page.
+    <div className={`@container ${className}`}>
+      <div className="grid gap-x-11 gap-y-9 @2xl:grid-cols-2 @min-[60rem]:grid-cols-[1.05fr_1fr_1.35fr]">
+        <div>
+          <h4 className="text-base font-semibold text-stamp-deep">{t("Schedule facts", "Fakta jadwal")}</h4>
+          <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
+            {facts.map((f) => (
+              <div key={f.label} className="flex flex-col-reverse justify-end">
+                <dt className="text-sm text-ink-2">{f.label}</dt>
+                <dd className={`tabular font-semibold leading-tight ${f.big ? "text-[30px]" : "text-xl"} ${f.late ? "text-hold" : ""}`}>{f.value}</dd>
+              </div>
             ))}
-          </ol>
-        )}
-        <p className="mt-2 text-xs text-ink-3">{copy.footnote}</p>
-        {copy.note && (
-          <p className={`mt-2 flex items-center gap-1.5 text-xs font-medium ${positive ? "text-pass" : "text-ink-2"}`}>
-            {positive && <Check className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />}
-            {copy.note}
-          </p>
-        )}
-      </div>
+          </dl>
+        </div>
 
-      <div>
-        <p className="text-xs font-medium text-ink-3">{t("What happens next", "Langkah berikutnya")}</p>
-        <p className="mt-2 leading-relaxed text-ink-2">{copy.next}</p>
+        <div>
+          <h4 className="text-base font-semibold text-stamp-deep">{copy.heading}</h4>
+          {drivers.length > 0 && (
+            <ol className="mt-3 space-y-2.5">
+              {drivers.map((dr, i) => (
+                <li key={dr} className={i === 0 ? `text-xl font-semibold ${TONE_TEXT[tone]}` : "text-base"}>
+                  {t(dr)}
+                </li>
+              ))}
+            </ol>
+          )}
+          {copy.note && <p className={`mt-3 text-base font-semibold ${positive ? "text-pass" : "text-ink-2"}`}>{copy.note}</p>}
+          <p className="mt-3 text-sm text-ink-2">{copy.footnote}</p>
+        </div>
 
-        {sop && (
-          <blockquote className="mt-3 border-l-2 border-stamp-line bg-sheet px-3 py-2 text-xs leading-relaxed text-ink-2">
-            <span className="font-mono-numbers font-medium text-stamp">{sop.code}</span> · {sop.clause}
-            {sop.text && <span className="mt-1 block text-ink-3">“{sop.text}”</span>}
-          </blockquote>
-        )}
+        <div className="@2xl:@max-[60rem]:col-span-2">
+          <h4 className="text-base font-semibold text-stamp-deep">{t("What happens next", "Langkah berikutnya")}</h4>
+          <p className="mt-3 text-base">{copy.next}</p>
 
-        {actionable && onDecide ? (
-          decision ? (
-            <p
-              role="status"
-              className={`animate-stamp mt-3 inline-block border-2 px-2.5 py-1 font-display text-sm font-bold uppercase ${
-                decision === "authorized" ? "border-pass text-pass" : "border-ink-3 text-ink-2"
-              }`}
-            >
-              {decision === "authorized" ? t("Authorized", "Disetujui") : t("Overridden", "Dibatalkan")}
-            </p>
-          ) : (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={() => onDecide("authorized")}>
-                {t("Authorize", "Setujui")}
-              </Button>
-              <Button size="sm" variant="secondary" onClick={() => onDecide("overridden")}>
-                {t("Override", "Batalkan")}
-              </Button>
-              <Link
-                href="/dashboard/copilot"
-                className="inline-flex items-center gap-1 py-1 text-sm font-medium text-stamp hover:text-stamp-deep hover:underline"
-              >
-                {t("Ask Copilot", "Tanya Copilot")}
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-              </Link>
-            </div>
-          )
-        ) : (
-          <Link
-            href={copy.cta.href}
-            className="mt-2 inline-flex items-center gap-1 py-1 text-sm font-medium text-stamp hover:text-stamp-deep hover:underline"
-          >
-            {copy.cta.label}
-            <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-          </Link>
-        )}
-        {actionable && onDecide && (
-          <p className="mt-2 text-xs text-ink-3">
-            {t(
-              "A preview on this page. In the dashboard, each decision is saved to the audit log with your name and role.",
-              "Pratinjau di halaman ini. Di dasbor, setiap keputusan disimpan di log audit beserta nama dan peran Anda."
-            )}
-          </p>
-        )}
+          {sop && (
+            <figure className="mt-5 border-l-4 border-stamp pl-5">
+              {sop.text && <blockquote className="text-base">“{sop.text}”</blockquote>}
+              <figcaption className="mt-2 text-sm text-ink-2">
+                <b className="font-semibold text-ink">{sop.code}</b> {sop.clause}
+              </figcaption>
+            </figure>
+          )}
+
+          {children ?? (
+            <Link href={copy.cta.href} className="textlink mt-5 inline-block">
+              {copy.cta.label}
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );

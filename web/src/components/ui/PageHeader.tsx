@@ -1,6 +1,6 @@
 import React from "react";
 
-/** The one page header for every dashboard route: condensed title, one line of purpose, actions right, ruled base. */
+/** The one page header for every dashboard route: title, one line of purpose, actions right. */
 export function PageHeader({
   title,
   description,
@@ -11,16 +11,12 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <header
-      className="flex flex-col gap-4 border-b border-rule-strong pb-5 sm:flex-row sm:items-end sm:justify-between"
-    >
+    <header className="flex flex-col gap-x-10 gap-y-5 xl:flex-row xl:items-end xl:justify-between">
       <div className="min-w-0">
-        <h1 className="font-display text-[30px] font-bold leading-[1.05] tracking-[-0.01em] text-ink sm:text-[34px]">
-          {title}
-        </h1>
-        {description && <p className="mt-1.5 max-w-[36rem] text-sm leading-relaxed text-ink-2">{description}</p>}
+        <h1 className="page-title">{title}</h1>
+        {description && <p className="mt-2.5 max-w-[62ch] text-ink-2">{description}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-3">{actions}</div>}
     </header>
   );
 }

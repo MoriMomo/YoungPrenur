@@ -4,7 +4,7 @@ import React, { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useDashboard } from "@/features/workspace/dashboard-context";
 import { KnowledgeDoc } from "@/types";
-import { ChevronRight, X, Bookmark, Plus, MessageSquareText, BookOpen, Trash2 } from "lucide-react";
+import { Scene3D, useScene } from "@/components/three/Scene3D";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { SopUpload } from "@/features/knowledge/SopUpload";
@@ -20,11 +20,14 @@ function findMatchingDoc(docs: KnowledgeDoc[], docCode: string | null): Knowledg
   );
 }
 
+/** Binders the 3D shelf holds; more SOPs continue on the next shelf. */
+const SHELF = 6;
+
 function KnowledgeContent({ initialDocCode }: { initialDocCode: string | null }) {
   const { knowledgeDocs, addKnowledgeDoc, loadSampleSops, clearKnowledgeDocs, askCopilotWithPrompt, showToast } = useDashboard();
   const t = useT();
-  const [selectedDoc, setSelectedDoc] = useState<KnowledgeDoc | null>(null);
-  const [dismissedUrlCode, setDismissedUrlCode] = useState<string | null>(null);
+  const shelf = useScene();
+  const [picked, setPicked] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [docCode, setDocCode] = useState("");
   const [docTitle, setDocTitle] = useState("");
@@ -32,44 +35,18 @@ function KnowledgeContent({ initialDocCode }: { initialDocCode: string | null })
   const [docKeywords, setDocKeywords] = useState("");
   const [docExcerpt, setDocExcerpt] = useState("");
 
-  const activeDoc =
-    selectedDoc
-      ? knowledgeDocs.find((d) => d.code === selectedDoc.code) || selectedDoc
-      : dismissedUrlCode !== initialDocCode
-        ? findMatchingDoc(knowledgeDocs, initialDocCode)
-        : null;
+  const doc = knowledgeDocs.find((d) => d.code === picked) ?? findMatchingDoc(knowledgeDocs, initialDocCode) ?? knowledgeDocs[0];
+  const at = Math.max(0, knowledgeDocs.indexOf(doc));
+  const first = at - (at % SHELF);
+  useEffect(() => shelf.select(at - first), [shelf, at, first]);
 
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && activeDoc) {
-        setSelectedDoc(null);
-        setDismissedUrlCode(initialDocCode);
-      }
-    };
-    window.addEventListener("keydown", handleEsc);
-    return () => window.removeEventListener("keydown", handleEsc);
-  }, [activeDoc, initialDocCode]);
-
-  const handleCloseModal = () => {
-    setSelectedDoc(null);
-    setDismissedUrlCode(initialDocCode);
-  };
-
-  const handleOpenDoc = (doc: KnowledgeDoc) => {
-    setSelectedDoc(doc);
-    showToast(t(`Loaded indexed clauses for ${doc.code}`, `Klausul terindeks untuk ${doc.code} dimuat`));
-  };
-
-  const handleAskCopilot = (doc: KnowledgeDoc) => {
-    setSelectedDoc(null);
-    setDismissedUrlCode(initialDocCode);
+  const handleAskCopilot = (target: KnowledgeDoc) =>
     void askCopilotWithPrompt(
       t(
-        `Summarize ${doc.code} (${doc.title}) and its required compliance checks`,
-        `Ringkas ${doc.code} (${doc.title}) dan pemeriksaan kepatuhan yang diwajibkannya. Jawab dalam bahasa Indonesia.`
+        `Summarize ${target.code} (${target.title}) and its required compliance checks`,
+        `Ringkas ${target.code} (${target.title}) dan pemeriksaan kepatuhan yang diwajibkannya. Jawab dalam bahasa Indonesia.`
       )
     );
-  };
 
   const handleAddSop = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,240 +70,120 @@ function KnowledgeContent({ initialDocCode }: { initialDocCode: string | null })
     setDocKeywords("");
     setDocExcerpt("");
     setShowAddForm(false);
+    setPicked(code);
     showToast(
       syncedToBackend
-        ? t(`Indexed ${code} into live Copilot RAG knowledge base`, `${code} diindeks ke basis pengetahuan RAG Copilot`)
-        : t(`Indexed ${code} into local Copilot SOP index (backend offline)`, `${code} diindeks ke indeks SOP lokal Copilot (backend offline)`)
+        ? t(`${code} saved. Copilot can cite it now.`, `${code} disimpan. Copilot kini bisa mengutipnya.`)
+        : t(`${code} added on this device only. The MDIP service is offline.`, `${code} hanya ditambahkan di perangkat ini. Layanan MDIP sedang offline.`)
     );
   };
 
+  const fields = [
+    { label: t("SOP code", "Kode SOP"), example: "SOP-QA-15", value: docCode, set: setDocCode, required: true },
+    { label: t("Title", "Judul"), example: t("Ultrasonic inspection", "Inspeksi ultrasonik"), value: docTitle, set: setDocTitle, required: true },
+    { label: t("Clause", "Klausul"), example: t("Clause 2.1: Rejection", "Klausul 2.1: Penolakan"), value: docClause, set: setDocClause, required: false },
+    { label: t("Keywords, separated by commas", "Kata kunci, pisahkan dengan koma"), example: t("ultrasonic, porosity, casting", "ultrasonik, porositas, cor"), value: docKeywords, set: setDocKeywords, required: false },
+  ];
+
   return (
-    <div className="space-y-6">
+    <>
       <PageHeader
         title={t("SOP knowledge", "Pengetahuan SOP")}
         description={t(
-          "Standard operating procedures the copilot cites, clause by clause, and supervisors check before they sign off",
-          "Prosedur operasi standar yang dikutip copilot klausul demi klausul, dan diperiksa supervisor sebelum mengesahkan"
+          "The procedures Copilot quotes, clause by clause. Supervisors check them here before they sign off.",
+          "Prosedur yang dikutip Copilot, klausul demi klausul. Supervisor memeriksanya di sini sebelum mengesahkan."
         )}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             {knowledgeDocs.length > 0 && (
               <Button variant="secondary" onClick={() => void clearKnowledgeDocs()}>
-                <Trash2 className="h-4 w-4" />
-                {t("Clear SOPs", "Kosongkan SOP")}
+                {t("Clear all SOPs", "Kosongkan semua SOP")}
               </Button>
             )}
-            <Button variant={showAddForm ? "secondary" : "primary"} onClick={() => setShowAddForm((prev) => !prev)}>
-              {showAddForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-              {showAddForm ? t("Cancel", "Batal") : t("Add SOP clause", "Tambah klausul SOP")}
+            <Button variant={showAddForm ? "secondary" : "primary"} aria-expanded={showAddForm} onClick={() => setShowAddForm((prev) => !prev)}>
+              {showAddForm ? t("Cancel", "Batal") : t("Type in a clause", "Ketik klausul")}
             </Button>
-          </div>
+          </>
         }
       />
 
-      <SopUpload />
-
       {showAddForm && (
-        <form
-          onSubmit={handleAddSop}
-          className="bg-white rounded-xl border border-rule p-5 space-y-3"
-        >
-          <div className="text-xs font-semibold text-ink">
-            {t("Index New SOP Document (Live Copilot RAG)", "Indeks Dokumen SOP Baru (RAG Copilot)")}
+        <form onSubmit={handleAddSop} className="mt-7 animate-open rounded-xl bg-sheet-sunk p-6 sm:p-8">
+          <h2 className="text-xl font-bold">{t("Add one SOP clause", "Tambah satu klausul SOP")}</h2>
+          <div className="mt-4 grid gap-x-5 gap-y-4 md:grid-cols-2">
+            {fields.map((f) => (
+              <label key={f.label} className="text-sm font-semibold">
+                {f.label}
+                <input type="text" required={f.required} value={f.value} onChange={(e) => f.set(e.target.value)} placeholder={f.example} className="field mt-1.5 font-normal" />
+              </label>
+            ))}
+            <label className="text-sm font-semibold md:col-span-2">
+              {t("Text of the clause, as Copilot should quote it", "Isi klausul, persis seperti yang akan dikutip Copilot")}
+              <textarea required rows={3} value={docExcerpt} onChange={(e) => setDocExcerpt(e.target.value)} className="field mt-1.5 font-normal" />
+            </label>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="text"
-              required
-              value={docCode}
-              onChange={(e) => setDocCode(e.target.value)}
-              placeholder={t("SOP Code (e.g. SOP-QA-15)", "Kode SOP (mis. SOP-QA-15)")}
-              className="px-3 py-2 border border-rule-strong rounded-lg text-xs"
-            />
-            <input
-              type="text"
-              required
-              value={docTitle}
-              onChange={(e) => setDocTitle(e.target.value)}
-              placeholder={t("Title (e.g. NDT Inspection Protocol)", "Judul (mis. Protokol Inspeksi NDT)")}
-              className="px-3 py-2 border border-rule-strong rounded-lg text-xs"
-            />
-            <input
-              type="text"
-              value={docClause}
-              onChange={(e) => setDocClause(e.target.value)}
-              placeholder={t("Clause (e.g. Clause 2.1: Rejection)", "Klausul (mis. Klausul 2.1: Penolakan)")}
-              className="px-3 py-2 border border-rule-strong rounded-lg text-xs"
-            />
-          </div>
-          <input
-            type="text"
-            value={docKeywords}
-            onChange={(e) => setDocKeywords(e.target.value)}
-            placeholder={t("Keywords (comma-separated, e.g. ultrasonic, porosity, casting)", "Kata kunci (pisahkan dengan koma, mis. ultrasonik, porositas, cor)")}
-            className="w-full px-3 py-2 border border-rule-strong rounded-lg text-xs"
-          />
-          <textarea
-            required
-            rows={2}
-            value={docExcerpt}
-            onChange={(e) => setDocExcerpt(e.target.value)}
-            placeholder={t("Procedure text cited by Copilot...", "Teks prosedur yang dikutip Copilot...")}
-            className="w-full px-3 py-2 border border-rule-strong rounded-lg text-xs"
-          />
-          <button
-            type="submit"
-            className="px-4 py-2 bg-stamp hover:bg-stamp-deep text-white text-xs font-semibold rounded-lg cursor-pointer transition-colors"
-          >
-            {t("Save & Index SOP", "Simpan & Indeks SOP")}
-          </button>
+          <Button type="submit" className="mt-5">
+            {t("Save clause", "Simpan klausul")}
+          </Button>
         </form>
       )}
 
-      {knowledgeDocs.length === 0 ? (
-        <div className="bg-white rounded-xl border border-dashed border-rule-strong p-8 text-center space-y-3">
-          <div className="mx-auto w-9 h-9 rounded-full bg-paper border border-rule flex items-center justify-center text-ink-3">
-            <BookOpen className="w-4 h-4" />
-          </div>
-          <div className="space-y-1 max-w-md mx-auto">
-            <h2 className="text-sm font-semibold text-ink">
-              {t("No SOP documents in your workspace yet", "Belum ada dokumen SOP di ruang kerja Anda")}
-            </h2>
-            <p className="text-xs text-ink-2 leading-relaxed">
+      <div className="mt-7 grid items-center gap-x-10 gap-y-7 lg:grid-cols-2">
+        <Scene3D
+          name="sop"
+          params={{ n: Math.min(SHELF, knowledgeDocs.length - first) }}
+          control={shelf}
+          introKey={knowledgeDocs.length}
+          onPick={(i) => setPicked(knowledgeDocs[first + Number(i)].code)}
+          className="h-[300px] overflow-hidden rounded-xl bg-sheet-sunk sm:h-[430px]"
+        />
+        {doc ? (
+          <article key={doc.code} className="animate-open">
+            <h2 className="section-title text-stamp-deep">{doc.code}</h2>
+            <p className="mt-1 text-lg font-semibold">{doc.title}</p>
+            <p className="mt-1 text-sm text-ink-2">
+              {t(`${t(doc.category)}, ${doc.sections.length} ${doc.sections.length === 1 ? "clause" : "clauses"}`, `${t(doc.category)}, ${doc.sections.length} klausul`)}
+            </p>
+            <div className="mt-5 max-h-[340px] space-y-6 overflow-y-auto pr-3" tabIndex={0} role="group" aria-label={t(`Clauses of ${doc.code}`, `Klausul ${doc.code}`)}>
+              {doc.sections.map((sec, i) => (
+                <figure key={i}>
+                  <figcaption className="font-semibold">{sec.clause}</figcaption>
+                  <blockquote className="mt-2.5 border-l-4 border-stamp pl-5 text-lg leading-relaxed">{sec.content}</blockquote>
+                </figure>
+              ))}
+            </div>
+            <button type="button" onClick={() => handleAskCopilot(doc)} className="textlink mt-6">
+              {t("Ask Copilot to summarize it", "Minta Copilot meringkasnya")}
+            </button>
+          </article>
+        ) : (
+          <div>
+            <h2 className="section-title">{t("The shelf is empty", "Raknya masih kosong")}</h2>
+            <p className="mt-2.5 max-w-[46ch] text-ink-2">
               {t(
-                "Upload a PDF, Word, or text SOP above or add your own clause so Copilot answers exclusively from your plant's procedures.",
-                "Unggah SOP PDF, Word, atau teks di atas atau tambahkan klausul Anda sendiri agar Copilot menjawab hanya dari prosedur pabrik Anda."
+                "Copilot only quotes procedures kept here. Upload your plant's SOPs below, or load samples to try it.",
+                "Copilot hanya mengutip prosedur yang ada di sini. Unggah SOP pabrik Anda di bawah, atau muat contoh untuk mencobanya."
               )}
             </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-            <Button variant="secondary" onClick={() => setShowAddForm(true)}>
-              <Plus className="h-4 w-4" />
-              {t("Add your SOP clause", "Tambah klausul SOP")}
-            </Button>
-            <Button variant="secondary" onClick={() => void loadSampleSops()}>
-              <BookOpen className="h-4 w-4" />
-              {t("Load sample plant SOPs", "Muat SOP contoh pabrik")}
+            <Button variant="secondary" className="mt-6" onClick={() => void loadSampleSops()}>
+              {t("Load sample SOPs", "Muat SOP contoh")}
             </Button>
           </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {knowledgeDocs.map((doc) => (
-            <div
-              key={doc.id}
-              className="bg-white rounded-xl border border-rule p-5 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-stamp-wash text-stamp border border-stamp-line">
-                    {t(doc.category)}
-                  </span>
-                  <span className="font-mono-numbers text-xs font-medium text-ink-3">
-                    {doc.code}
-                  </span>
-                </div>
+        )}
+      </div>
 
-                <h3 className="text-sm font-semibold text-ink mb-2">
-                  {doc.title}
-                </h3>
-
-                <p className="text-xs text-ink-2 leading-relaxed mb-4">{doc.summary}</p>
-              </div>
-
-              <div className="pt-3 border-t border-rule-soft flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <span className="text-xs text-ink-3">
-                  {t(`${doc.sections.length} indexed clauses`, `${doc.sections.length} klausul terindeks`)}
-                </span>
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleAskCopilot(doc)}
-                    className="inline-flex items-center gap-1 whitespace-nowrap py-2 text-xs font-medium text-ink-2 hover:text-stamp cursor-pointer"
-                  >
-                    <MessageSquareText className="w-3.5 h-3.5" strokeWidth={1.6} />
-                    <span>{t("Ask Copilot", "Tanya Copilot")}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenDoc(doc)}
-                    className="inline-flex items-center gap-1 whitespace-nowrap py-2 text-xs font-semibold text-stamp hover:text-stamp-deep hover:underline cursor-pointer"
-                  >
-                    <span>{t("Inspect Clauses", "Periksa Klausul")}</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
+      {knowledgeDocs.length > 0 && (
+        <div role="group" aria-label={t("Select an SOP", "Pilih SOP")} className="mt-6 flex flex-wrap gap-3.5">
+          {knowledgeDocs.map((d) => (
+            <button key={d.id} type="button" aria-pressed={d === doc} onClick={() => setPicked(d.code)} className="chip tabular text-sm">
+              {d.code}
+            </button>
           ))}
         </div>
       )}
 
-      {activeDoc && (
-        <div
-          className="fixed inset-0 bg-paper/65 backdrop-blur-xs z-50 flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) handleCloseModal();
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="sop-modal-title"
-        >
-          <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-rule overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="p-5 border-b border-rule flex items-start justify-between gap-4 bg-paper">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-stamp-wash text-stamp border border-stamp-line inline-block mb-1 font-mono-numbers">
-                  {activeDoc.code}
-                </span>
-                <h2 id="sop-modal-title" className="text-base font-semibold text-ink">
-                  {activeDoc.title}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                className="p-1.5 text-ink-3 hover:text-ink hover:bg-rule rounded-lg transition-colors cursor-pointer"
-                aria-label={t("Close SOP modal", "Tutup jendela SOP")}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-5 overflow-y-auto space-y-4">
-              <div className="text-xs text-ink-2">{activeDoc.summary}</div>
-
-              <div className="space-y-3 pt-2">
-                {activeDoc.sections.map((sec, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3.5 rounded-xl bg-paper border border-rule space-y-1.5"
-                  >
-                    <div className="flex items-center gap-1.5 text-xs font-medium text-stamp">
-                      <Bookmark className="w-3.5 h-3.5" strokeWidth={1.5} />
-                      <span>{sec.clause}</span>
-                    </div>
-                    <p className="text-xs text-ink-2 leading-relaxed">{sec.content}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="p-4 bg-paper border-t border-rule flex flex-wrap items-center justify-between gap-3 text-xs text-ink-3">
-              <span>{t("Indexed for Grounded RAG Traceability", "Diindeks untuk penelusuran RAG berbasis sumber")}</span>
-              <div className="flex items-center gap-2">
-                <Button variant="secondary" onClick={() => handleAskCopilot(activeDoc)}>
-                  <MessageSquareText className="h-3.5 w-3.5" strokeWidth={1.6} />
-                  {t("Ask Copilot", "Tanya Copilot")}
-                </Button>
-                <Button onClick={handleCloseModal}>
-                  {t("Close Inspection", "Tutup Inspeksi")}
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+      <SopUpload />
+    </>
   );
 }
 

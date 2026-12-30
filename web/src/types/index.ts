@@ -139,6 +139,7 @@ export interface DelayRiskPrediction {
   critical_path_tasks_count: number;
   high_risk_tasks_count: number;
   estimated_project_slippage_days: number;
+  p80_slippage_days?: number;
   risk_drivers: RiskDriver[];
   tasks: WbsTask[];
   methodology: string;

@@ -157,6 +157,7 @@ export async function fetchDelayRiskPrediction(): Promise<DelayRiskPrediction | 
       critical_path_tasks_count: data.critical_path_tasks_count,
       high_risk_tasks_count: data.high_risk_tasks_count,
       estimated_project_slippage_days: data.estimated_project_slippage_days,
+      p80_slippage_days: data.p80_slippage_days,
       risk_drivers: (data.risk_drivers || []).map((d: { factor: string; weight?: string; impact: string; severity?: string }) => ({
         factor: d.factor,
         weight: d.weight || d.severity || "HIGH",

@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
-import { FileSpreadsheet, Upload, Loader2, FileCheck, FileDown, MessageSquare } from "lucide-react";
+import React, { useEffect, useState } from "react";
 import { ScheduleUploadError, uploadScheduleFile } from "@/lib/api";
+import { Scene3D, useScene } from "@/components/three/Scene3D";
+import { Button } from "@/components/ui/Button";
 import { FileDrop } from "@/components/ui/FileDrop";
 import { WbsTask } from "@/types";
 import { useT } from "@/lib/i18n";
@@ -115,17 +116,13 @@ function parseCsvToWbs(csvText: string): WbsTask[] {
     const actual = Number.isFinite(rawActual) && rawActual > 0 ? rawActual : planned;
     const critical = /^(true|yes|y|1|ya|x)$/i.test(cell(colIdx.critical));
     const rawRisk = parseFloat(cell(colIdx.risk).replace(",", ".").replace("%", ""));
-    const delayRisk = Number.isFinite(rawRisk)
-      ? Math.min(0.99, Math.max(0, rawRisk > 1 ? rawRisk / 100 : rawRisk))
-      : 0;
+    const delayRisk = Number.isFinite(rawRisk) ? Math.min(0.99, Math.max(0, rawRisk > 1 ? rawRisk / 100 : rawRisk)) : 0;
 
     const varianceDays = Math.max(0, Math.round((actual - planned) * 100) / 100);
     const workCenter = cell(colIdx.workCenter) || undefined;
     const owner = cell(colIdx.owner) || undefined;
     const code = cell(colIdx.code) || `WBS-${tasks.length + 1}`;
-    const status =
-      cell(colIdx.status) ||
-      (actual > planned ? `Delayed (+${Math.round((actual - planned) * 10) / 10}d)` : "Scheduled");
+    const status = cell(colIdx.status) || (actual > planned ? `Delayed (+${Math.round((actual - planned) * 10) / 10}d)` : "Scheduled");
 
     tasks.push({
       code,
@@ -144,6 +141,17 @@ function parseCsvToWbs(csvText: string): WbsTask[] {
     cursor += Math.max(1, Math.floor(planned * 0.8));
   }
   return tasks;
+}
+
+/** The emblem over its tray rises while a file is held above it or being read. */
+function UploadScene({ hot, onPick }: { hot: boolean; onPick: () => void }) {
+  const emblem = useScene();
+  useEffect(() => emblem.hot(hot), [emblem, hot]);
+  return (
+    <div onPointerEnter={() => emblem.hot(true)} onPointerLeave={() => emblem.hot(hot)}>
+      <Scene3D name="upload" control={emblem} onPick={onPick} className="h-[220px] sm:h-[270px]" />
+    </div>
+  );
 }
 
 export const ScheduleUploader: React.FC<ScheduleUploaderProps> = ({
@@ -206,10 +214,7 @@ export const ScheduleUploader: React.FC<ScheduleUploaderProps> = ({
       }
     } catch (err) {
       clearSelection();
-      onToast?.(
-        err instanceof ScheduleUploadError ? err.message : t(`Could not ingest ${name}.`, `Tidak dapat memasukkan ${name}.`),
-        "error"
-      );
+      onToast?.(err instanceof ScheduleUploadError ? err.message : t(`Could not ingest ${name}.`, `Tidak dapat memasukkan ${name}.`), "error");
       return;
     }
 
@@ -221,7 +226,12 @@ export const ScheduleUploader: React.FC<ScheduleUploaderProps> = ({
         setLastMethod("table");
         setLastSummary(null);
         onUploadComplete?.({ tasks: parsed, tasks_extracted: parsed.length, filename: name });
-        onToast?.(t(`Backend offline: parsed ${parsed.length} WBS rows locally from ${name}.`, `Backend offline: ${parsed.length} baris WBS dari ${name} diurai secara lokal.`));
+        onToast?.(
+          t(
+            `Backend offline: parsed ${parsed.length} WBS rows locally from ${name}.`,
+            `Backend offline: ${parsed.length} baris WBS dari ${name} diurai secara lokal.`
+          )
+        );
         return;
       }
     }
@@ -278,102 +288,72 @@ export const ScheduleUploader: React.FC<ScheduleUploaderProps> = ({
       disabled={isUploading}
       onFile={(file) => void handleFile(file)}
       onReject={(message) => onToast?.(message, "error")}
-      className="bg-white rounded-xl border border-rule p-5"
+      className={`bg-sheet-sunk ${displayFile ? "rounded-xl px-6 py-6 sm:px-8" : "rounded-2xl px-6 pb-9 pt-5 sm:px-10 sm:py-8"}`}
     >
-      {(open) => (
-        <>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="font-display text-[20px] font-bold leading-tight text-ink flex items-center gap-2">
-                <FileSpreadsheet className="w-4 h-4 text-stamp" strokeWidth={1.5} />
-                <span>{t("Schedule Ingestion & WBS Normalizer", "Pemasukan Jadwal & Normalisasi WBS")}</span>
-              </h2>
-              <p className="text-xs text-ink-2 mt-0.5">
-                {t(
-                  "Drop or upload a CSV, Excel, Primavera P6 (.xer), MS Project (.xml), PDF, or Word (.docx) schedule (up to 4 MB)",
-                  "Letakkan atau unggah jadwal CSV, Excel, Primavera P6 (.xer), MS Project (.xml), PDF, atau Word (.docx) (maks. 4 MB)"
+      {(open, dragging) => {
+        const buttons = (
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
+            <Button onClick={open} disabled={isUploading}>
+              {isUploading
+                ? t("Reading the schedule…", "Membaca jadwal…")
+                : displayFile
+                  ? t("Upload a newer schedule", "Unggah jadwal terbaru")
+                  : t("Upload schedule", "Unggah jadwal")}
+            </Button>
+            <Button variant="secondary" onClick={() => void handleLoadSample()} disabled={isUploading}>
+              {t("Load sample schedule", "Muat jadwal contoh")}
+            </Button>
+            <button type="button" onClick={handleDownloadTemplate} disabled={isUploading} className="textlink text-sm disabled:opacity-50">
+              {t("Download CSV template", "Unduh template CSV")}
+            </button>
+          </div>
+        );
+        if (displayFile) {
+          return (
+            <>
+              <h2 className="break-words text-lg font-bold">{displayFile}</h2>
+              <p className="mt-0.5 flex flex-wrap gap-x-5 text-sm text-ink-2">
+                {isAiParsed
+                  ? t(`${displayCount} tasks, read by AI`, `${displayCount} tugas, dibaca AI`)
+                  : t(`${displayCount} tasks read`, `${displayCount} tugas terbaca`)}
+                {onAskCopilot && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onAskCopilot(
+                        t(
+                          `Review the uploaded schedule ${displayFile} and summarize the key tasks, bottlenecks, and SOP actions.`,
+                          `Tinjau jadwal ${displayFile} yang diunggah dan ringkas tugas utama, hambatan, serta tindakan SOP-nya.`
+                        )
+                      )
+                    }
+                    className="textlink"
+                  >
+                    {t("Ask Copilot about it", "Tanya Copilot tentang ini")}
+                  </button>
                 )}
               </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleDownloadTemplate}
-                disabled={isUploading}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-sheet hover:bg-sheet-sunk text-ink border border-rule text-xs font-medium rounded-lg transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <FileDown className="w-3.5 h-3.5 text-ink-3" strokeWidth={1.5} />
-                <span>{t("Download CSV Template", "Unduh Template CSV")}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleLoadSample}
-                disabled={isUploading}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-sheet hover:bg-sheet-sunk text-ink border border-rule-strong text-xs font-medium rounded-lg transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-ink-3" strokeWidth={1.5} />
-                <span>{t("Load sample schedule", "Muat jadwal contoh")}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={open}
-                disabled={isUploading}
-                className="flex items-center gap-2 px-4 py-2 bg-stamp hover:bg-stamp-deep text-white text-xs sm:text-sm font-medium rounded-lg transition-colors cursor-pointer disabled:opacity-60"
-              >
-                {isUploading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Upload className="w-4 h-4" />
+              {displaySummary && <p className="mt-2 max-w-[75ch] text-sm">{displaySummary}</p>}
+              <div className="mt-5">{buttons}</div>
+            </>
+          );
+        }
+        return (
+          <div className="grid items-center gap-x-12 gap-y-4 lg:grid-cols-[1fr_1.35fr]">
+            <UploadScene hot={dragging || isUploading} onPick={() => !isUploading && open()} />
+            <div>
+              <h2 className="section-title">{t("Upload your schedule", "Unggah jadwal Anda")}</h2>
+              <p className="mb-6 mt-2 max-w-[52ch] text-ink-2">
+                {t(
+                  "Drop a CSV, Excel, Primavera P6 (.xer), MS Project (.xml), PDF or Word file here, up to 4 MB. MDIP finds the critical path and scores each task's delay risk.",
+                  "Letakkan file CSV, Excel, Primavera P6 (.xer), MS Project (.xml), PDF, atau Word di sini, maksimal 4 MB. MDIP mencari jalur kritis dan menilai risiko terlambat tiap tugas."
                 )}
-                <span>{isUploading ? t("Normalizing...", "Menormalkan...") : t("Upload Schedule", "Unggah Jadwal")}</span>
-              </button>
+              </p>
+              {buttons}
             </div>
           </div>
-
-          {displayFile && (
-            <div className="mt-3.5 p-3 rounded-xl bg-stamp-wash border border-stamp-line space-y-2 text-xs text-stamp-deep">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <FileCheck className="w-4 h-4 shrink-0 text-stamp" />
-                  <span>
-                    {t("Active Ingestion File:", "File aktif:")} <strong>{displayFile}</strong> ({displayCount} {t("tasks", "tugas")})
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {onAskCopilot && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAskCopilot(
-                          t(
-                            `Review the uploaded schedule ${displayFile} and summarize the key tasks, bottlenecks, and SOP actions.`,
-                            `Tinjau jadwal ${displayFile} yang diunggah dan ringkas tugas utama, hambatan, serta tindakan SOP-nya.`
-                          )
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong bg-sheet px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:bg-sheet-sunk cursor-pointer"
-                    >
-                      <MessageSquare className="w-3.5 h-3.5 text-stamp" strokeWidth={1.6} />
-                      <span>{t("Ask Copilot", "Tanya Copilot")}</span>
-                    </button>
-                  )}
-                  <span className="font-semibold text-pass bg-pass-wash px-2 py-0.5 rounded border border-pass-line">
-                    {isAiParsed ? t("AI Read", "Dibaca AI") : t("Normalized", "Dinormalkan")}
-                  </span>
-                </div>
-              </div>
-              {displaySummary && (
-                <p className="text-xs leading-relaxed text-ink-2 border-t border-stamp-line/60 pt-2">
-                  {displaySummary}
-                </p>
-              )}
-            </div>
-          )}
-        </>
-      )}
+        );
+      }}
     </FileDrop>
   );
 };

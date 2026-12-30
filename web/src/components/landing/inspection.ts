@@ -1,4 +1,6 @@
 import type { VerdictTone } from "@/components/ui/Verdict";
+import type { WbsTask } from "@/types";
+import { cellFor, type SceneTask } from "@/components/three/types";
 
 export type InspectionRow = {
   code: string;
@@ -49,6 +51,25 @@ export const SAMPLE_ROWS: InspectionRow[] = [
   },
 ];
 
+/** An uploaded schedule task as an inspection row. */
+export function rowFromTask(task: WbsTask): InspectionRow {
+  const done = /complete|done|selesai/i.test(task.status);
+  return {
+    code: task.code,
+    task: task.task,
+    start: task.startDay,
+    planned: task.plannedDays,
+    forecast: task.actualDays,
+    float: typeof task.floatDays === "number" ? task.floatDays : null,
+    risk: done ? null : task.delayRisk,
+    level: task.riskLevel,
+    critical: task.critical,
+    drivers: task.drivers,
+    workCenter: task.workCenter,
+    done,
+  };
+}
+
 export function verdictFor(row: InspectionRow): { tone: VerdictTone; label: string } {
   if (row.done) return { tone: "neutral", label: "Complete" };
   if (row.risk === null) return { tone: "neutral", label: "Not scored" };
@@ -60,10 +81,25 @@ export function verdictFor(row: InspectionRow): { tone: VerdictTone; label: stri
   return { tone: "pass", label: "Pass" };
 }
 
-export const TONE_BAR: Record<VerdictTone, string> = {
-  hold: "bg-hold",
-  warn: "bg-warn",
-  pass: "bg-pass",
-  info: "bg-stamp",
-  neutral: "bg-ink-3",
-};
+/** The tasks a scene has room for: the riskiest ones, kept in schedule order. */
+export function rowsForScene(rows: InspectionRow[], max: number): InspectionRow[] {
+  if (rows.length <= max) return rows;
+  const weight = (r: InspectionRow) => ({ hold: 3, warn: 2, pass: 1, info: 0, neutral: 0 })[verdictFor(r).tone] + (r.critical ? 0.2 : 0) + (r.risk ?? 0) / 10;
+  const kept = new Set([...rows].sort((a, b) => weight(b) - weight(a)).slice(0, max));
+  return rows.filter((r) => kept.has(r));
+}
+
+export function toSceneTask(row: InspectionRow, index: number, t: (s: string) => string): SceneTask {
+  const v = verdictFor(row);
+  return {
+    code: row.code,
+    name: t(row.task),
+    tone: v.tone,
+    cell: cellFor(`${row.workCenter ?? ""} ${row.task}`, index),
+    station: t(row.workCenter ?? row.code).replace(/\s*\(.*\)$/, ""),
+    verdict: row.risk === null ? t(v.label) : `${t(v.label)} ${Math.round(row.risk * 100)}%`,
+    start: row.start,
+    plan: row.planned,
+    forecast: row.forecast,
+  };
+}

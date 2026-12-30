@@ -124,7 +124,7 @@ export const ID: Record<string, string> = {
   "Other work center": "Stasiun kerja lain",
 
   // Landing sample project
-  "Sample project · precision stamping die set": "Proyek contoh · set die stamping presisi",
+  "Sample project: precision stamping die set": "Proyek contoh: set die stamping presisi",
   "Raw ingot delivery and intake": "Pengiriman dan penerimaan ingot",
   "CNC 5-axis rough machining": "Permesinan kasar CNC 5-axis",
   "Heat treatment and stress relieving": "Perlakuan panas dan pelepasan tegangan",

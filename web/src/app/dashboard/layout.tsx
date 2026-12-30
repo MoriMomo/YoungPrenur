@@ -4,6 +4,7 @@ import React, { useCallback, useState, useEffect, useRef, Suspense } from "react
 import { useRouter, useSearchParams } from "next/navigation";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { Cube } from "@/components/ui/Cube";
 import { Toast } from "@/components/ui/Toast";
 import { ReviewModal } from "@/components/ui/ReviewModal";
 import { ChatDrawer } from "@/features/copilot/ChatDrawer";
@@ -450,7 +451,8 @@ export default function DashboardLayout({
 
   if (!isAuthReady) {
     return (
-      <div className="min-h-screen bg-paper flex items-center justify-center text-sm text-ink-2">
+      <div role="status" className="flex min-h-screen items-center justify-center gap-4 text-ink-2">
+        <Cube busy />
         {t("Checking your session…", "Memeriksa sesi Anda…")}
       </div>
     );
@@ -488,21 +490,21 @@ export default function DashboardLayout({
         />
       </Suspense>
 
-      <div className="flex min-h-screen bg-paper">
+      <div className="flex min-h-screen">
         <Sidebar
           isOpenMobile={isMobileMenuOpen}
           onCloseMobile={() => setIsMobileMenuOpen(false)}
           pendingActionsCount={pendingActionsCount}
           isApiLive={isApiLive}
+          deploymentMode={deploymentMode}
+          onChangeDeploymentMode={handleDeploymentModeChange}
           onSignOut={handleSignOut}
         />
 
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex min-w-0 flex-1 flex-col">
           <Topbar
             selectedRole={selectedRole}
             onSelectRole={handleRoleChange}
-            deploymentMode={deploymentMode}
-            onChangeDeploymentMode={handleDeploymentModeChange}
             onRefresh={() => {
               void syncTelemetry(true);
             }}
@@ -513,8 +515,8 @@ export default function DashboardLayout({
             onSignOut={handleSignOut}
           />
 
-          <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
-            {children}
+          <main className="flex-1 px-4 pb-20 pt-8 sm:px-8 xl:px-[46px]">
+            <div className="mx-auto max-w-[1240px]">{children}</div>
           </main>
         </div>
 

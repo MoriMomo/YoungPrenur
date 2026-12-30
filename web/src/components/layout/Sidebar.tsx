@@ -3,17 +3,9 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MdipLogo } from "@/components/ui/MdipLogo";
-import {
-  LayoutDashboard,
-  CalendarClock,
-  BookOpen,
-  ArrowLeft,
-  LogOut,
-  MessageSquareText,
-  Layers,
-  History,
-} from "lucide-react";
+import { DeploymentMode } from "@/types";
+import { Brand } from "@/components/ui/MdipLogo";
+import { Cube } from "@/components/ui/Cube";
 import { LangSwitch, useT } from "@/lib/i18n";
 
 interface SidebarProps {
@@ -21,42 +13,50 @@ interface SidebarProps {
   onCloseMobile: () => void;
   pendingActionsCount: number;
   isApiLive: boolean;
+  deploymentMode: DeploymentMode;
+  onChangeDeploymentMode: (mode: DeploymentMode) => void;
   onSignOut: () => void;
 }
 
-const NAV: { name: [string, string]; href: string; icon: typeof Layers }[] = [
-  { name: ["Overview", "Ringkasan"], href: "/dashboard", icon: LayoutDashboard },
-  { name: ["Plant records", "Catatan pabrik"], href: "/dashboard/iroom", icon: Layers },
-  { name: ["Scheduler", "Penjadwal"], href: "/dashboard/scheduler", icon: CalendarClock },
-  { name: ["Prediction history", "Riwayat prediksi"], href: "/dashboard/history", icon: History },
-  { name: ["SOP knowledge", "Pengetahuan SOP"], href: "/dashboard/knowledge", icon: BookOpen },
-  { name: ["Copilot", "Copilot"], href: "/dashboard/copilot", icon: MessageSquareText },
+const NAV: { name: [string, string]; href: string }[] = [
+  { name: ["Overview", "Ringkasan"], href: "/dashboard" },
+  { name: ["Plant records", "Catatan pabrik"], href: "/dashboard/iroom" },
+  { name: ["Scheduler", "Penjadwal"], href: "/dashboard/scheduler" },
+  { name: ["Prediction history", "Riwayat prediksi"], href: "/dashboard/history" },
+  { name: ["SOP knowledge", "Pengetahuan SOP"], href: "/dashboard/knowledge" },
+  { name: ["Copilot", "Copilot"], href: "/dashboard/copilot" },
 ];
 
-export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile, pendingActionsCount, isApiLive, onSignOut }) => {
+const FOOT_LINK = "block w-full cursor-pointer py-1.5 text-left underline-offset-4 hover:text-white hover:underline";
+
+export const Sidebar: React.FC<SidebarProps> = ({
+  isOpenMobile,
+  onCloseMobile,
+  pendingActionsCount,
+  isApiLive,
+  deploymentMode,
+  onChangeDeploymentMode,
+  onSignOut,
+}) => {
   const pathname = usePathname();
   const t = useT();
   const isActive = (href: string) => (href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(href));
 
   return (
     <>
-      {isOpenMobile && (
-        <div className="fixed inset-0 z-40 bg-ink/40 lg:hidden" onClick={onCloseMobile} aria-hidden="true" />
-      )}
+      {isOpenMobile && <div className="fixed inset-0 z-40 bg-ink/45 lg:hidden" onClick={onCloseMobile} aria-hidden="true" />}
 
       <aside
-        className={`fixed bottom-0 left-0 top-0 z-50 flex w-60 flex-col border-r border-rule-strong bg-sheet text-ink transition-transform duration-300 lg:sticky lg:h-screen lg:translate-x-0 ${
-          isOpenMobile ? "translate-x-0" : "-translate-x-full"
+        className={`on-royal fixed inset-y-0 left-0 z-50 flex w-[290px] shrink-0 flex-col gap-6 overflow-y-auto bg-stamp-deep px-[22px] py-7 text-white transition-[translate,visibility] duration-300 lg:visible lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+          isOpenMobile ? "translate-x-0" : "invisible -translate-x-full"
         }`}
       >
-        <Link href="/dashboard" onClick={onCloseMobile} className="flex items-center gap-2.5 border-b border-rule-strong px-4 py-4">
-          <MdipLogo variant="color" size={28} className="shrink-0" />
-          <span className="font-display text-[22px] font-extrabold tracking-[0.02em]">MDIP</span>
+        <Link href="/dashboard" onClick={onCloseMobile}>
+          <Brand light sub={t("Decision cockpit", "Kokpit keputusan")} />
         </Link>
 
-        <nav aria-label={t("Dashboard", "Dasbor")} className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-4">
+        <nav aria-label={t("Dashboard", "Dasbor")} className="flex flex-1 flex-col gap-1.5">
           {NAV.map((item) => {
-            const Icon = item.icon;
             const active = isActive(item.href);
             return (
               <Link
@@ -64,62 +64,68 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpenMobile, onCloseMobile, p
                 href={item.href}
                 onClick={onCloseMobile}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-9 items-center justify-between rounded-md px-3 text-sm transition-colors ${
-                  active
-                    ? "bg-stamp-wash font-medium text-stamp-deep"
-                    : "text-ink-2 hover:bg-sheet-sunk hover:text-ink"
+                className={`flex items-center gap-4 rounded-md px-3.5 py-3 transition-[background-color,translate] duration-200 ${
+                  active ? "bg-stamp font-bold shadow-[0_5px_0_rgb(0_0_0/0.28)]" : "font-medium hover:translate-x-1 hover:bg-white/10"
                 }`}
               >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.6} />
-                  <span className="truncate">{t(...item.name)}</span>
-                </span>
+                <Cube />
+                <span className="min-w-0 flex-1 truncate">{t(...item.name)}</span>
                 {item.href === "/dashboard" && pendingActionsCount > 0 && (
-                  <span className="font-mono-numbers text-xs text-warn" aria-label={t(`${pendingActionsCount} decisions awaiting sign-off`, `${pendingActionsCount} keputusan menunggu pengesahan`)}>
+                  <span
+                    className="tabular rounded-sm bg-white px-2 text-sm font-bold text-stamp-deep"
+                    aria-label={t(`${pendingActionsCount} decisions awaiting sign-off`, `${pendingActionsCount} keputusan menunggu pengesahan`)}
+                  >
                     {pendingActionsCount}
                   </span>
                 )}
               </Link>
             );
           })}
-
-          <div className="mt-6 border-t border-rule-strong pt-4">
-            <p className="px-3 text-xs font-medium text-ink-2">{t("Awaiting sign-off", "Menunggu pengesahan")}</p>
-            <Link
-              href="/dashboard"
-              onClick={onCloseMobile}
-              className="mt-1.5 flex h-9 items-center justify-between rounded-md px-3 text-sm text-ink hover:bg-sheet-sunk"
-            >
-              <span>{t("Decisions", "Keputusan")}</span>
-              <span className="font-mono-numbers text-warn">{pendingActionsCount}</span>
-            </Link>
-          </div>
         </nav>
 
-        <div className="space-y-0.5 border-t border-rule-strong px-2.5 py-3 text-sm">
-          {/* Phones: the top bar has no room for the language switch, so it lives here. */}
-          <div className="px-3 pb-2 sm:hidden">
-            <LangSwitch className="w-fit" />
+        <div className="space-y-4 text-sm text-[#c3d0ff]">
+          <div>
+            <div role="group" aria-label={t("Deployment mode", "Mode deployment")} className="flex gap-1 rounded-md bg-white/10 p-1">
+              {(["saas", "internal"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={deploymentMode === mode}
+                  onClick={() => onChangeDeploymentMode(mode)}
+                  className="flex-1 cursor-pointer whitespace-nowrap rounded-sm px-1 py-1.5 font-semibold transition-colors hover:text-white aria-pressed:bg-white aria-pressed:text-stamp-deep"
+                >
+                  {mode === "saas" ? "Cloud" : "On-premises"}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2.5 text-xs">
+              {deploymentMode === "internal"
+                ? t("The MDIP server reads documents and answers Copilot questions itself.", "Server MDIP membaca dokumen dan menjawab pertanyaan Copilot sendiri.")
+                : t(
+                    "DeepSeek or Google Gemini may read PDF and Word schedules and Copilot questions.",
+                    "DeepSeek atau Google Gemini dapat membaca jadwal PDF dan Word serta pertanyaan Copilot."
+                  )}
+            </p>
           </div>
-          <p className="flex items-center gap-2 px-3 pb-2 text-xs text-ink-2">
-            <span className={`h-1.5 w-1.5 rounded-full ${isApiLive ? "bg-pass" : "bg-warn"}`} aria-hidden="true" />
+          <p className="lg:hidden">
             {isApiLive ? t("Live data from the MDIP service", "Data langsung dari layanan MDIP") : t("Offline mode (local cache)", "Mode offline (cache lokal)")}
           </p>
-          <Link href="/" className="flex h-9 items-center gap-2.5 rounded-md px-3 text-ink-2 hover:bg-sheet-sunk hover:text-ink">
-            <ArrowLeft className="h-4 w-4" strokeWidth={1.6} />
-            <span>{t("Public site", "Situs publik")}</span>
-          </Link>
-          <button
-            type="button"
-            onClick={() => {
-              onCloseMobile();
-              onSignOut();
-            }}
-            className="flex h-9 w-full items-center gap-2.5 rounded-md px-3 text-left text-ink-2 hover:bg-sheet-sunk hover:text-ink"
-          >
-            <LogOut className="h-4 w-4" strokeWidth={1.6} />
-            <span>{t("Switch role or sign out", "Ganti peran atau keluar")}</span>
-          </button>
+          <LangSwitch className="w-fit" />
+          <div>
+            <Link href="/" className={FOOT_LINK}>
+              {t("Public site", "Situs publik")}
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                onCloseMobile();
+                onSignOut();
+              }}
+              className={FOOT_LINK}
+            >
+              {t("Switch role or sign out", "Ganti peran atau keluar")}
+            </button>
+          </div>
         </div>
       </aside>
     </>

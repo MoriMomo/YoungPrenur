@@ -2,7 +2,7 @@
 
 import React, { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Check } from "lucide-react";
+import { Verdict } from "@/components/ui/Verdict";
 import { useDashboard } from "@/features/workspace/dashboard-context";
 import { useT } from "@/lib/i18n";
 
@@ -31,13 +31,13 @@ export function StartHere({ hasSchedule }: { hasSchedule: boolean }) {
       done: hasSchedule,
       label: t("Upload a schedule", "Unggah jadwal"),
       hint: t("CSV, Excel, Primavera P6 or MS Project export", "Ekspor CSV, Excel, Primavera P6, atau MS Project"),
-      action: <Link href="/dashboard/scheduler">{t("Open the scheduler", "Buka penjadwal")}</Link>,
+      action: <Link href="/dashboard/scheduler" className="textlink">{t("Open the scheduler", "Buka penjadwal")}</Link>,
     },
     {
       done: knowledgeDocs.length > 0,
       label: t("Add your SOPs", "Tambahkan SOP Anda"),
       hint: t("Upload your own or load the sample plant SOPs", "Unggah milik Anda atau muat SOP contoh pabrik"),
-      action: <Link href="/dashboard/knowledge">{t("Open SOP knowledge", "Buka pengetahuan SOP")}</Link>,
+      action: <Link href="/dashboard/knowledge" className="textlink">{t("Open SOP knowledge", "Buka pengetahuan SOP")}</Link>,
     },
     {
       done: chatMessages.some((m) => m.sender === "you"),
@@ -46,7 +46,7 @@ export function StartHere({ hasSchedule }: { hasSchedule: boolean }) {
       action: (
         <button
           type="button"
-          className="cursor-pointer"
+          className="textlink"
           onClick={() => void askCopilotWithPrompt(t("What needs attention first today?", "Apa yang paling perlu diperhatikan hari ini?"))}
         >
           {t("Ask a first question", "Ajukan pertanyaan pertama")}
@@ -68,31 +68,18 @@ export function StartHere({ hasSchedule }: { hasSchedule: boolean }) {
   if (finishedBefore || allDone) return null;
 
   return (
-    <section aria-labelledby="start-here-title" className="border border-stamp-line bg-sheet px-4 py-4 sm:px-5">
-      <h2 id="start-here-title" className="font-display text-lg font-bold text-ink">
+    <section aria-labelledby="start-here-title" className="mt-9 rounded-xl bg-sheet-sunk px-6 py-7 sm:px-9 sm:py-8">
+      <h2 id="start-here-title" className="text-xl font-bold">
         {t("Start here", "Mulai di sini")}
       </h2>
-      <ol className="mt-3 grid gap-3 md:grid-cols-3">
+      <ol className="mt-5 grid gap-x-10 gap-y-7 md:grid-cols-3">
         {steps.map((step, i) => (
-          <li key={i} className="flex items-start gap-3">
-            <span
-              aria-hidden="true"
-              className={`grid size-7 shrink-0 place-items-center rounded-full border text-xs font-semibold ${
-                step.done ? "border-pass bg-pass text-sheet" : "border-rule-strong text-ink-2"
-              }`}
-            >
-              {step.done ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : i + 1}
-            </span>
-            <div className="min-w-0 text-sm">
-              <p className={`font-medium ${step.done ? "text-ink-3 line-through" : "text-ink"}`}>
-                {step.label}
-                <span className="sr-only">{step.done ? t(" (done)", " (selesai)") : ""}</span>
-              </p>
-              <p className="text-xs text-ink-3">{step.hint}</p>
-              {!step.done && (
-                <div className="mt-1 py-1 text-sm font-medium text-stamp hover:underline [&>*]:inline-block">{step.action}</div>
-              )}
-            </div>
+          <li key={i} className={`border-t-4 pt-3.5 transition-colors ${step.done ? "border-pass" : "border-rule-strong"}`}>
+            <p className="font-semibold">
+              {i + 1}. {step.label}
+            </p>
+            <p className="mt-0.5 text-sm text-ink-2">{step.hint}</p>
+            <div className="mt-2.5 text-sm">{step.done ? <Verdict tone="pass">{t("Done", "Selesai")}</Verdict> : step.action}</div>
           </li>
         ))}
       </ol>

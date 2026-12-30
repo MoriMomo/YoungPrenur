@@ -3,88 +3,66 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
-import { MdipLogo } from "@/components/ui/MdipLogo";
+import { Brand } from "@/components/ui/MdipLogo";
 import { LinkButton } from "@/components/ui/Button";
 import { LangSwitch, useT } from "@/lib/i18n";
 
-/** Certificate header band: mark and wordmark, navigation, sign-in. */
-export const Navbar: React.FC = () => {
-  const [mobileOpen, setMobileOpen] = useState(false);
+/** Header of the public pages. */
+export function Navbar() {
+  const [open, setOpen] = useState(false);
   const t = useT();
-  const NAV_LINKS = [
-    { href: "#method", label: t("Method", "Metode") },
-    { href: "#roles", label: t("Roles", "Peran") },
-    { href: "#plans", label: t("Plans", "Paket") },
+  const links = [
+    { href: "/#method", label: t("Method", "Metode") },
+    { href: "/#roles", label: t("Roles", "Peran") },
+    { href: "/#plans", label: t("Plans", "Paket") },
+    { href: "/login", label: t("Sign in", "Masuk") },
   ];
 
   return (
-    <header className="guilloche border-b border-rule-strong">
-      <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:gap-6 sm:px-8">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="MDIP home">
-          <MdipLogo variant="color" size={30} />
-          <span className="flex flex-col leading-none">
-            <span className="font-display text-[22px] font-extrabold tracking-[0.02em] text-ink">MDIP</span>
-            <span className="hidden text-xs text-ink-2 sm:block">{t("Manufacturing Decision Intelligence", "Intelijen Keputusan Manufaktur")}</span>
-          </span>
+    <header className="wrap py-4 lg:py-6">
+      <div className="flex items-center justify-between gap-4">
+        <Link href="/" aria-label={t("MDIP home", "Beranda MDIP")}>
+          <Brand sub={t("Manufacturing Decision Intelligence", "Intelijen Keputusan Manufaktur")} />
         </Link>
-
-        <nav aria-label="Primary" className="hidden items-center gap-1 md:flex">
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              className="rounded-md px-3 py-1.5 text-sm font-medium text-ink-2 transition-colors hover:bg-sheet hover:text-ink"
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
-
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex items-center gap-2 lg:hidden">
           <LangSwitch />
-          {/* The wrapper hides them: `hidden` on a button loses to its own inline-flex. */}
-          <div className="hidden items-center gap-2 sm:flex">
-            <LinkButton href="/login" variant="ghost" size="md">
-              {t("Sign in", "Masuk")}
-            </LinkButton>
-            <LinkButton href="/login?mode=register" variant="primary" size="md">
-              {t("Create account", "Buat akun")}
-            </LinkButton>
-          </div>
           <button
             type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            className="cursor-pointer rounded-md p-2 text-ink hover:bg-sheet md:hidden"
-            aria-label={t("Toggle navigation menu", "Buka/tutup menu navigasi")}
-            aria-expanded={mobileOpen}
+            onClick={() => setOpen(!open)}
+            className="grid size-11 cursor-pointer place-items-center rounded-md hover:bg-sheet-sunk"
+            aria-label={t("Menu", "Menu")}
+            aria-expanded={open}
+            aria-controls="site-menu"
           >
-            {mobileOpen ? <X className="h-5 w-5" strokeWidth={1.5} /> : <Menu className="h-5 w-5" strokeWidth={1.5} />}
+            {open ? <X className="size-6" /> : <Menu className="size-6" />}
           </button>
         </div>
+        <nav aria-label={t("Main", "Utama")} className="hidden items-center gap-7 lg:flex">
+          {links.slice(0, 3).map((l) => (
+            <Link key={l.href} href={l.href} className="font-medium transition-colors hover:text-stamp">
+              {l.label}
+            </Link>
+          ))}
+          <LangSwitch />
+          <Link href="/login" className="font-medium transition-colors hover:text-stamp">
+            {links[3].label}
+          </Link>
+          <LinkButton href="/login?mode=register">{t("Create account", "Buat akun")}</LinkButton>
+        </nav>
       </div>
 
-      {mobileOpen && (
-        <div className="space-y-1 border-t border-rule bg-sheet px-5 py-3 md:hidden">
-          {NAV_LINKS.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              onClick={() => setMobileOpen(false)}
-              className="block rounded-md px-3 py-2 text-sm font-medium text-ink hover:bg-sheet-sunk"
-            >
-              {link.label}
-            </a>
+      {open && (
+        <nav id="site-menu" aria-label={t("Main", "Utama")} className="animate-open mt-3 border-y-2 border-rule pb-5 lg:hidden">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className="block border-b border-rule py-3.5 font-medium">
+              {l.label}
+            </Link>
           ))}
-          <div className="flex gap-2 border-t border-rule pt-3">
-            <LinkButton href="/login" variant="secondary" className="flex-1">
-              {t("Sign in", "Masuk")}
-            </LinkButton>
-            <LinkButton href="/login?mode=register" className="flex-1">
-              {t("Create account", "Buat akun")}
-            </LinkButton>
-          </div>
-        </div>
+          <LinkButton href="/login?mode=register" className="mt-5 w-full">
+            {t("Create account", "Buat akun")}
+          </LinkButton>
+        </nav>
       )}
     </header>
   );
-};
+}

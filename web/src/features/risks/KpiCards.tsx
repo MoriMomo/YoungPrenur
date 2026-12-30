@@ -1,69 +1,32 @@
-"use client";
+import React from "react";
+import { Scene3D } from "@/components/three/Scene3D";
+import type { SceneParams } from "@/components/three/types";
+import { CountUp } from "@/components/ui/CountUp";
 
-import React, { useRef } from "react";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
-import { KpiItem } from "@/types";
-import { ArrowUpRight, ArrowDownRight } from "lucide-react";
-import { useT } from "@/lib/i18n";
-
-interface KpiCardsProps {
-  kpis: KpiItem[];
+export interface Kpi {
+  label: string;
+  value: number;
+  format: (n: number) => string;
+  note: string;
+  scene: SceneParams;
+  /** Colour class for a figure that needs attention. */
+  tone?: string;
 }
 
-const TONE = {
-  alert: { dot: "bg-hold", text: "text-hold", label: "Out of tolerance" },
-  warn: { dot: "bg-warn", text: "text-warn", label: "Near tolerance" },
-  normal: { dot: "bg-pass", text: "text-pass", label: "Within tolerance" },
-} as const;
-
-/** Role KPIs as certificate measurement fields: one ruled grid, value, then deviation and context. */
-export const KpiCards: React.FC<KpiCardsProps> = ({ kpis }) => {
-  const gridRef = useRef<HTMLDListElement>(null);
-  const t = useT();
-
-  useGSAP(
-    () => {
-      const mm = gsap.matchMedia();
-      mm.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.from("[data-kpi-card]", {
-          y: 8,
-          opacity: 0,
-          duration: 0.28,
-          stagger: 0.05,
-          ease: "power2.out",
-          clearProps: "transform,opacity",
-        });
-      });
-      return () => mm.revert();
-    },
-    { scope: gridRef, dependencies: [kpis] }
-  );
-
+/** The overview's four figures, each under a small 3D model of what it counts. The first one leads. */
+export function KpiCards({ kpis }: { kpis: Kpi[] }) {
   return (
-    <dl ref={gridRef} className="grid grid-cols-1 border-l border-t border-rule-strong bg-sheet sm:grid-cols-2 xl:grid-cols-4">
-      {kpis.map((kpi, idx) => {
-        const tone = TONE[kpi.status] ?? TONE.normal;
-        const isUp = kpi.trend.includes("↑");
-        const isDown = kpi.trend.includes("↓");
-        return (
-          <div key={`${kpi.title}-${idx}`} data-kpi-card className="border-b border-r border-rule-strong px-5 py-4">
-          <dt className="flex items-start justify-between gap-3 text-xs text-ink-2">
-            <span>{t(kpi.title)}</span>
-            <span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${tone.dot}`} title={t(tone.label)} aria-label={t(tone.label)} />
-          </dt>
-          <dd className="mt-2 font-mono-numbers text-[30px] font-medium leading-none tracking-tight text-ink">{kpi.value}</dd>
-          <dd className="mt-2.5 text-xs leading-snug">
-            <span className={`inline-flex items-center gap-0.5 font-medium ${tone.text}`}>
-              {isUp && <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.6} />}
-              {isDown && <ArrowDownRight className="h-3.5 w-3.5" strokeWidth={1.6} />}
-              {t(kpi.trend).replace(/^[↑↓]\s*/, "")}
-            </span>
-            {kpi.subtle && <span className="text-ink-3"> · {t(kpi.subtle)}</span>}
+    <dl className="grid grid-cols-2 gap-x-[26px] gap-y-8 xl:grid-cols-[1.35fr_1fr_1fr_1fr]">
+      {kpis.map((kpi, i) => (
+        <div key={i} className="flex min-w-0 flex-col border-b-4 border-rule pb-3.5">
+          <Scene3D name="kpi" params={kpi.scene} className="h-24 sm:h-[130px]" />
+          <dt className="order-2 text-base font-semibold leading-snug">{kpi.label}</dt>
+          <dd className={`order-1 text-[34px] font-bold leading-tight ${i === 0 ? "sm:text-[56px]" : "sm:text-[42px] sm:leading-[1.65]"} ${kpi.tone ?? ""}`}>
+            <CountUp value={kpi.value} format={kpi.format} />
           </dd>
+          <dd className="order-3 mt-0.5 text-xs text-ink-2">{kpi.note}</dd>
         </div>
-      );
-    })}
+      ))}
     </dl>
   );
-};
+}

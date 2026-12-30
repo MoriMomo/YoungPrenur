@@ -1,84 +1,39 @@
 "use client";
 
 import React from "react";
-import { MessageSquareText } from "lucide-react";
 import { QuotationPoItem } from "@/types";
-import { IRoomTable } from "../IRoomTable";
+import { Verdict, VerdictTone } from "@/components/ui/Verdict";
 import { useT } from "@/lib/i18n";
+import { RecordName } from "../IRoomTable";
+import { StreamProps, StreamView } from "../StreamView";
 
-interface QuotationTabProps {
-  searchQuery: string;
-  handleInspectWithAI: (entityName: string, detail: string) => void;
-  quotations: QuotationPoItem[];
-}
+const toneOf = (q: QuotationPoItem): VerdictTone => (q.status === "PO Issued" ? "pass" : "warn");
 
-export function QuotationTab({ searchQuery, handleInspectWithAI, quotations }: QuotationTabProps) {
+/** Orders are paper, not machines: the scene is a stack with one slab per order, in the colour of its status. */
+export function QuotationTab({ rows, search, onAsk }: StreamProps<QuotationPoItem>) {
   const t = useT();
   return (
-    <IRoomTable
-      headers={[
-        "PO Number & QTN Ref",
-        "Vendor Name",
-        "Total Value (IDR)",
-        "Payment Term",
-        "Status",
-        "Copilot Action",
+    <StreamView
+      rows={rows}
+      matches={(q) => `${q.poNumber} ${q.vendorName}`.toLowerCase().includes(search)}
+      tone={toneOf}
+      scene={(shown) => ({ name: "ledger", params: { n: shown.length, tones: shown.map(toneOf) } })}
+      sceneClass="h-[230px]"
+      columns={[
+        { label: "PO", cell: (q) => <RecordName title={q.poNumber} sub={q.quotationRef} /> },
+        { label: t("Vendor", "Vendor"), cell: (q) => q.vendorName },
+        { label: t("Value", "Nilai"), cell: (q) => <b className="whitespace-nowrap font-semibold">{q.totalValueIdr}</b> },
+        { label: t("Payment", "Pembayaran"), cell: (q) => q.paymentTerm },
+        { label: "Status", cell: (q) => <Verdict tone={toneOf(q)}>{t(q.status)}</Verdict> },
+        { label: t("Priority", "Prioritas"), cell: (q) => (q.expedited ? t("Expedite", "Percepat") : t("Standard", "Standar")) },
       ]}
-    >
-      {quotations
-            .filter(
-              (q) =>
-                q.poNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                q.vendorName.toLowerCase().includes(searchQuery.toLowerCase())
-            )
-            .map((po) => (
-              <tr key={po.id} className="hover:bg-paper transition-colors">
-                <td className="py-3 px-3">
-                  <div className="font-medium text-ink flex items-center gap-1.5">
-                    <span className="font-mono-numbers">{po.poNumber}</span>
-                    {po.expedited && (
-                      <span className="px-1.5 py-0.5 bg-warn-wash text-warn font-medium text-xs rounded">
-                        {t("Expedite")}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs text-ink-3 font-mono-numbers">
-                    Ref: {po.quotationRef}
-                  </div>
-                </td>
-                <td className="py-3 px-3 text-ink-2 font-medium">{po.vendorName}</td>
-                <td className="py-3 px-3 font-mono-numbers text-ink font-medium">
-                  {po.totalValueIdr}
-                </td>
-                <td className="py-3 px-3 text-ink-3">{po.paymentTerm}</td>
-                <td className="py-3 px-3">
-                  <span
-                    className={`inline-block px-2 py-0.5 rounded text-xs font-medium border ${
-                      po.status === "PO Issued"
-                        ? "bg-pass-wash text-pass border-pass-line"
-                        : "bg-warn-wash text-warn border-warn-line"
-                    }`}
-                  >
-                    {t(po.status)}
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleInspectWithAI(
-                        po.poNumber,
-                        `Vendor ${po.vendorName}, value ${po.totalValueIdr}, term ${po.paymentTerm}`
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-stamp hover:bg-stamp-deep text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    <MessageSquareText className="w-3 h-3 text-stamp" />
-                    <span>{t("Assess PO")}</span>
-                  </button>
-                </td>
-              </tr>
-            ))}
-    </IRoomTable>
+      lead={(q) => ({
+        name: `${q.poNumber}, ${q.vendorName}`,
+        text: t(`${q.totalValueIdr}, ${q.paymentTerm}. Status: ${q.status}.`, `${q.totalValueIdr}, ${q.paymentTerm}. Status: ${t(q.status)}.`),
+        note: t(`Quotation ${q.quotationRef}`, `Penawaran ${q.quotationRef}`),
+      })}
+      action={t("Assess PO", "Nilai PO")}
+      onAction={(q) => onAsk(q.poNumber, `Vendor ${q.vendorName}, value ${q.totalValueIdr}, term ${q.paymentTerm}`)}
+    />
   );
 }

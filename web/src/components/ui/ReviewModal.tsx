@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { DecisionAction } from "@/types";
-import { X, CheckCircle2, ShieldAlert, UserCheck, Calendar, BookOpen, XCircle } from "lucide-react";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { useT } from "@/lib/i18n";
 
 interface ReviewModalProps {
@@ -65,9 +66,11 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
     }
   };
 
+  const status = action.status === "overridden" ? t("Overridden", "Dibatalkan") : t("Authorized", "Disetujui");
+
   return (
     <div
-      className="fixed inset-0 bg-paper/65 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -75,131 +78,73 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
       aria-modal="true"
       aria-labelledby="review-modal-title"
     >
-      <div
-        className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-rule overflow-hidden flex flex-col max-h-[90vh]"
-      >
-        {/* Header */}
-        <div className="p-5 border-b border-rule flex items-center justify-between bg-paper">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-lg bg-stamp-wash text-stamp flex items-center justify-center shrink-0">
-              <ShieldAlert className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <h2 id="review-modal-title" className="font-display text-[20px] font-bold leading-tight text-ink truncate">
-                {action.title}
-              </h2>
-              <span className="text-xs text-ink-3">
-                {t("Human-in-the-Loop Decision Gate (Accept or Override)", "Gerbang Keputusan Human-in-the-Loop (Setujui atau Batalkan)")}
-              </span>
-            </div>
+      <div className="flex max-h-[92vh] w-full max-w-[680px] animate-open flex-col overflow-hidden rounded-2xl bg-sheet shadow-2xl">
+        <div className="flex items-start justify-between gap-6 px-6 pb-5 pt-6 sm:px-9 sm:pt-8">
+          <div>
+            <h2 id="review-modal-title" className="section-title">
+              {action.title}
+            </h2>
+            <p className="mt-1.5 text-sm text-ink-2">
+              {t("Your decision is recorded with your name and role.", "Keputusan Anda dicatat beserta nama dan peran Anda.")}
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 text-ink-3 hover:text-ink hover:bg-rule rounded-lg transition-colors cursor-pointer"
-            aria-label={t("Close review dialog", "Tutup dialog tinjauan")}
-          >
-            <X className="w-5 h-5" />
+          <button type="button" onClick={onClose} className="-mr-2 cursor-pointer rounded-md p-2 text-ink-2 hover:bg-sheet-sunk hover:text-ink" aria-label={t("Close review dialog", "Tutup dialog tinjauan")}>
+            <X className="size-6" />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="p-5 overflow-y-auto space-y-4 text-xs">
-          <div>
-            <div className="text-xs font-semibold text-stamp mb-1">
-              {t("Operational Rationale", "Alasan Operasional")}
+        <div className="space-y-6 overflow-y-auto border-y-2 border-rule px-6 py-6 text-sm sm:px-9">
+          <dl className="space-y-5 [&_dt]:font-semibold [&_dt]:text-stamp-deep">
+            <div>
+              <dt>{t("Why this is suggested", "Mengapa ini disarankan")}</dt>
+              <dd className="mt-1 text-base">{action.description}</dd>
             </div>
-            <p className="text-sm text-ink leading-relaxed bg-paper p-3 rounded-xl border border-rule">
-              {action.description}
-            </p>
-          </div>
-
-          <div>
-            <div className="text-xs font-semibold text-pass mb-1">
-              {t("Predicted Milestone Impact", "Perkiraan Dampak Milestone")}
+            <div>
+              <dt>{t("Expected effect on the milestone", "Perkiraan dampak pada milestone")}</dt>
+              <dd className="mt-1 font-semibold text-pass">{action.impact}</dd>
             </div>
-            <p className="text-xs font-semibold text-pass bg-pass-wash p-3 rounded-xl border border-pass-line">
-              {action.impact}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="p-3 bg-paper rounded-xl border border-rule">
-              <div className="text-xs font-medium text-ink-3 mb-0.5 flex items-center gap-1">
-                <UserCheck className="w-3 h-3 text-stamp" />
-                <span>{t("Action Owner", "Pemilik Tindakan")}</span>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <dt>{t("Action owner", "Pemilik tindakan")}</dt>
+                <dd className="mt-1">{t(action.owner)}</dd>
               </div>
-              <div className="font-semibold text-ink">{t(action.owner)}</div>
-            </div>
-
-            <div className="p-3 bg-paper rounded-xl border border-rule">
-              <div className="text-xs font-medium text-ink-3 mb-0.5 flex items-center gap-1">
-                <Calendar className="w-3 h-3 text-warn" />
-                <span>{t("Due Window", "Batas Waktu")}</span>
+              <div>
+                <dt>{t("Due", "Batas waktu")}</dt>
+                <dd className="mt-1">{t(action.due)}</dd>
               </div>
-              <div className="font-semibold text-ink">{t(action.due)}</div>
             </div>
-          </div>
-
-          {/* Clickable SOP Traceability Link */}
-          <div className="p-3 bg-paper rounded-xl border border-rule flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-stamp" />
-              <span className="text-xs font-medium text-ink-2">
-                {t("Traceable SOP Reference:", "Referensi SOP yang Dapat Ditelusuri:")}
-              </span>
-            </div>
-            {action.sourceDoc ? (
-              <Link
-                href={`/dashboard/knowledge?doc=${encodeURIComponent(action.sourceDoc)}`}
-                onClick={onClose}
-                className="font-mono-numbers font-medium text-stamp hover:underline text-xs"
-              >
-                {t("Inspect", "Periksa")} {action.sourceDoc} →
-              </Link>
-            ) : (
-              <Link
-                href="/dashboard/knowledge"
-                onClick={onClose}
-                className="font-medium text-stamp hover:underline text-xs"
-              >
-                {t("Upload SOP in Knowledge →", "Unggah SOP di Pengetahuan →")}
-              </Link>
-            )}
-          </div>
-
-          {/* Verification Checklist */}
-          <div className="space-y-2">
-            <div className="text-xs font-semibold text-ink-3">
-              {t("Pre-Execution Verification Checklist", "Daftar Periksa Sebelum Eksekusi")}
-            </div>
-            <div className="space-y-1.5">
-              {checklist.map((item, idx) => (
-                <label
-                  key={idx}
-                  className="flex items-start gap-2.5 p-2 rounded-lg bg-paper border border-rule cursor-pointer hover:bg-sheet-sunk"
+            <div>
+              <dt>{t("SOP it relies on", "SOP yang menjadi dasar")}</dt>
+              <dd className="mt-1">
+                <Link
+                  href={action.sourceDoc ? `/dashboard/knowledge?doc=${encodeURIComponent(action.sourceDoc)}` : "/dashboard/knowledge"}
+                  onClick={onClose}
+                  className="textlink"
                 >
-                  <input
-                    type="checkbox"
-                    checked={!!checkedItems[idx]}
-                    onChange={(e) =>
-                      setCheckedItems((prev) => ({ ...prev, [idx]: e.target.checked }))
-                    }
-                    className="mt-0.5 rounded border-rule-strong text-stamp cursor-pointer"
-                  />
-                  <span className="text-xs text-ink-2 leading-snug">{item}</span>
-                </label>
-              ))}
+                  {action.sourceDoc || t("None yet. Upload an SOP", "Belum ada. Unggah SOP")}
+                </Link>
+              </dd>
             </div>
-          </div>
+          </dl>
 
-          {/* Notes / Override Reason */}
+          <fieldset>
+            <legend className="font-semibold text-stamp-deep">{t("Check before you decide", "Periksa sebelum memutuskan")}</legend>
+            {checklist.map((item, idx) => (
+              <label key={idx} className="mt-3 flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={!!checkedItems[idx]}
+                  onChange={(e) => setCheckedItems((prev) => ({ ...prev, [idx]: e.target.checked }))}
+                  className="mt-0.5 size-5 shrink-0 cursor-pointer accent-stamp"
+                />
+                {item}
+              </label>
+            ))}
+          </fieldset>
+
           <div>
-            <label
-              htmlFor="hitl-notes"
-              className="block text-xs font-semibold text-ink-3 mb-1"
-            >
-              {t("Supervisor Note / Override Reason", "Catatan Supervisor / Alasan Pembatalan")}
+            <label htmlFor="hitl-notes" className="mb-2 block font-semibold">
+              {t("Note (required to override)", "Catatan (wajib untuk membatalkan)")}
             </label>
             <textarea
               id="hitl-notes"
@@ -207,58 +152,33 @@ export const ReviewModal: React.FC<ReviewModalProps> = ({
               maxLength={1000}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder={t(
-                "Optional when authorizing; required when overriding the AI recommendation...",
-                "Opsional saat menyetujui; wajib saat membatalkan rekomendasi AI..."
-              )}
-              className="w-full px-3 py-2 text-xs bg-paper border border-rule-strong rounded-xl focus:outline-none focus:ring-2 focus:ring-stamp/20"
+              aria-invalid={Boolean(errorMsg)}
+              placeholder={t("Write your reason", "Tulis alasan Anda")}
+              className="field"
             />
             {errorMsg && (
-              <p role="alert" className="text-xs text-hold font-semibold mt-1">{errorMsg}</p>
+              <p role="alert" className="mt-2 font-semibold text-hold">
+                {errorMsg}
+              </p>
             )}
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="p-4 bg-paper border-t border-rule flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs text-ink-3">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-6 pb-7 pt-5 sm:px-9">
+          <p aria-live="polite" className="text-sm text-ink-2">
             {action.flagged
-              ? t(`Recorded as ${(action.status || "authorized").toUpperCase()}`, `Tercatat sebagai ${t(action.status || "authorized").toUpperCase()}`)
+              ? t(`Recorded: ${status}`, `Tercatat: ${status}`)
               : saving
                 ? t("Saving review…", "Menyimpan tinjauan…")
-                : t("Awaiting human supervisor sign-off", "Menunggu pengesahan supervisor")}
-          </span>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void submit("OVERRIDDEN")}
-              disabled={action.flagged || saving}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-warn bg-warn-wash hover:bg-warn hover:text-sheet border border-warn-line rounded-xl transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>{t("Override", "Batalkan")}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void submit("AUTHORIZED")}
-              disabled={action.flagged || saving}
-              className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                action.flagged
-                  ? "bg-pass-wash text-pass border border-pass-line cursor-not-allowed"
-                  : "bg-stamp hover:bg-stamp-deep text-white cursor-pointer"
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>
-                {action.flagged
-                  ? action.status === "overridden"
-                    ? t("Overridden", "Dibatalkan")
-                    : t("Authorized", "Disetujui")
-                  : t("Authorize Action", "Setujui Tindakan")}
-              </span>
-            </button>
+                : t("Waiting for a supervisor", "Menunggu supervisor")}
+          </p>
+          <div className="flex gap-4">
+            <Button variant="secondary" onClick={() => void submit("OVERRIDDEN")} disabled={action.flagged || saving}>
+              {t("Override", "Batalkan")}
+            </Button>
+            <Button onClick={() => void submit("AUTHORIZED")} disabled={action.flagged || saving}>
+              {t("Authorize", "Setujui")}
+            </Button>
           </div>
         </div>
       </div>

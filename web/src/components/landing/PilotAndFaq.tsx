@@ -1,8 +1,10 @@
-import React from "react";
+"use client";
+
+import React, { useId, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import { Words } from "./Words";
+import { Cube } from "@/components/ui/Cube";
+import { Scene3D, useScene } from "@/components/three/Scene3D";
 
 type Pair = [string, string];
 
@@ -79,54 +81,97 @@ const FAQ: { q: Pair; a: Pair }[] = [
   },
 ];
 
+// Each phase starts a little higher, like the stairs above it.
+const RISE = ["lg:mt-[54px]", "lg:mt-9", "lg:mt-[18px]", ""];
+
+function Question({ q, a }: { q: Pair; a: Pair }) {
+  const t = useT();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  return (
+    <div data-open={open} className="border-b border-rule">
+      <h3>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+          className="flex w-full cursor-pointer items-center justify-between gap-6 px-1 py-6 text-left text-lg font-semibold leading-snug transition-colors hover:text-stamp"
+        >
+          {t(...q)}
+          <Cube className="mr-2 [--s:17px]" />
+        </button>
+      </h3>
+      <div id={id} className="fold">
+        <div>
+          <p className="max-w-[66ch] px-1 pb-7 text-ink-2">{t(...a)}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** What a 30-day pilot looks like, and the questions procurement asks before signing one. */
 export function PilotAndFaq() {
   const t = useT();
+  const stairs = useScene();
+  const [phase, setPhase] = useState<number | null>(null);
   return (
-    <section id="pilot" aria-labelledby="pilot-title" className="border-t border-rule-strong px-5 py-12 sm:px-8">
-      <h2 id="pilot-title" className="font-display text-[34px] font-bold leading-tight text-ink">
-        <Words>{t("What happens in a 30-day pilot", "Apa yang terjadi dalam pilot 30 hari")}</Words>
-      </h2>
-      <p className="mt-2 max-w-[34rem] text-sm leading-relaxed text-ink-2">
-        {t(
-          "One active schedule, your own planners, and a decision at the end based on what actually slipped.",
-          "Satu jadwal aktif, perencana Anda sendiri, dan keputusan di akhir berdasarkan apa yang benar-benar mundur."
-        )}
-      </p>
-
-      <ol className="mt-8 grid border border-rule-strong bg-sheet md:grid-cols-4 md:divide-x md:divide-rule-strong">
-        {PILOT.map((step, i) => (
-          <li key={step.when[0]} className={`p-5 ${i > 0 ? "border-t border-rule-strong md:border-t-0" : ""}`}>
-            <p className="font-mono-numbers text-xs text-stamp">{t(...step.when)}</p>
-            <h3 className="mt-1.5 font-display text-lg font-bold text-ink">{t(...step.title)}</h3>
-            <p className="mt-1 text-sm leading-relaxed text-ink-2">{t(...step.body)}</p>
-          </li>
-        ))}
-      </ol>
-
-      <div className="mt-12 grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-4">
-          <h3 className="font-display text-2xl font-bold text-ink">{t("Procurement questions", "Pertanyaan pengadaan")}</h3>
-          <p className="mt-2 text-sm leading-relaxed text-ink-2">
-            {t("The short answers. The full detail is on the", "Jawaban singkatnya. Rincian lengkapnya ada di")}{" "}
-            <Link href="/security" className="font-medium text-stamp hover:underline">
-              {t("security and data page", "halaman keamanan dan data")}
-            </Link>
-            .
-          </p>
-        </div>
-        <div className="divide-y divide-rule border-y border-rule-strong lg:col-span-8">
-          {FAQ.map((item) => (
-            <details key={item.q[0]} className="group">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3.5 text-sm font-medium text-ink hover:text-stamp [&::-webkit-details-marker]:hidden">
-                {t(...item.q)}
-                <Plus className="h-4 w-4 shrink-0 text-ink-3 transition-transform group-open:rotate-45" strokeWidth={1.5} />
-              </summary>
-              <p className="pb-4 pr-8 text-sm leading-relaxed text-ink-2">{t(...item.a)}</p>
-            </details>
+    <>
+      <section id="pilot" aria-labelledby="pilot-title" className="wrap pb-20 pt-20 lg:pt-28">
+        <h2 id="pilot-title" className="title-2">
+          {t("What happens in a 30-day pilot", "Apa yang terjadi dalam pilot 30 hari")}
+        </h2>
+        <p className="lead">
+          {t(
+            "One active schedule, your own planners, and a decision at the end based on what actually slipped.",
+            "Satu jadwal aktif, perencana Anda sendiri, dan keputusan di akhir berdasarkan apa yang benar-benar mundur."
+          )}
+        </p>
+        <Scene3D name="pilot" control={stairs} onPick={(i) => { setPhase(Number(i)); stairs.select(i); }} className="mt-5 h-[190px] sm:h-[340px]" />
+        <ol className="grid gap-x-7 gap-y-9 sm:grid-cols-2 lg:grid-cols-4">
+          {PILOT.map((step, i) => (
+            <li key={step.when[0]} className={`rail ${RISE[i]}`}>
+              <p className="text-2xl font-bold text-stamp">{t(...step.when)}</p>
+              <h3 className="mt-1 text-lg font-semibold leading-snug">
+                <button
+                  type="button"
+                  aria-pressed={phase === i}
+                  onClick={() => {
+                    setPhase(i);
+                    stairs.select(i);
+                  }}
+                >
+                  {t(...step.title)}
+                </button>
+              </h3>
+              <p className="mt-2.5 text-sm text-ink-2">{t(...step.body)}</p>
+            </li>
           ))}
+        </ol>
+      </section>
+
+      <section aria-labelledby="faq-title" className="wrap">
+        <div className="grid gap-x-[70px] gap-y-8 border-t-[3px] border-stamp-deep pb-24 pt-16 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)] lg:pt-20">
+          <div>
+            <h2 id="faq-title" className="title-2">
+              {t("Procurement questions", "Pertanyaan pengadaan")}
+            </h2>
+            <p className="lead">
+              {t("The short answers. The full detail is on the", "Jawaban singkatnya. Rincian lengkapnya ada di")}{" "}
+              <Link href="/security" className="font-medium text-stamp underline">
+                {t("security and data page", "halaman keamanan dan data")}
+              </Link>
+              .
+            </p>
+          </div>
+          <div>
+            {FAQ.map((item) => (
+              <Question key={item.q[0]} {...item} />
+            ))}
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }

@@ -46,7 +46,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-ink/35 z-50 flex justify-end"
+      className="fixed inset-0 z-50 flex justify-end bg-ink/45"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -54,7 +54,7 @@ export const ChatDrawer: React.FC<ChatDrawerProps> = ({
       aria-modal="true"
       aria-label={t("MDIP Copilot Drawer", "Panel Copilot MDIP")}
     >
-      <div className="bg-sheet w-full max-w-lg h-full shadow-2xl border-l border-rule-strong flex flex-col overflow-hidden">
+      <div className="flex h-full w-full max-w-[580px] animate-slide flex-col overflow-hidden bg-sheet shadow-2xl">
         <CopilotThread
           compact
           headerTitle="MDIP Copilot"

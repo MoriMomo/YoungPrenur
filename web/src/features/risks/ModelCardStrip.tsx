@@ -4,11 +4,6 @@ import React from "react";
 import { MlModelCard } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 
-interface ModelCardStripProps {
-  card: MlModelCard;
-  compact?: boolean;
-}
-
 function fmtAuc(v: number | null | undefined): string {
   return typeof v === "number" ? v.toFixed(2) : "n/a";
 }
@@ -21,7 +16,7 @@ function fmtPct(v: number | null | undefined): string {
  * The model's validation, led by the one claim the product makes publicly
  * (ROC-AUC on held-out real projects vs rule-based scoring), with the breakdown beneath.
  */
-export const ModelCardStrip: React.FC<ModelCardStripProps> = ({ card }) => {
+export function ModelCardStrip({ card }: { card: MlModelCard }) {
   const t = useT();
   const real = card.real_validation_metrics;
   const dslib = real?.by_source?.dslib;
@@ -37,8 +32,8 @@ export const ModelCardStrip: React.FC<ModelCardStripProps> = ({ card }) => {
       label: t("Late tasks caught", "Tugas terlambat tertangkap"),
       value: fmtPct(real?.recall),
       meta: t(
-        `${fmtPct(real?.precision)} of flags right · cut-off ${(real?.threshold ?? card.decision_threshold ?? 0.5).toFixed(2)}`,
-        `${fmtPct(real?.precision)} tanda benar · ambang ${(real?.threshold ?? card.decision_threshold ?? 0.5).toFixed(2)}`
+        `${fmtPct(real?.precision)} of flags were right`,
+        `${fmtPct(real?.precision)} tanda ternyata benar`
       ),
     },
     {
@@ -49,29 +44,27 @@ export const ModelCardStrip: React.FC<ModelCardStripProps> = ({ card }) => {
   ];
 
   return (
-    <section aria-label={t("Model validation", "Validasi model")} className="border border-rule-strong bg-sheet">
-      <div className="border-b border-rule-strong px-5 py-4">
-        <p className="text-xs text-ink-2">{real ? t("Validated on held-out real projects", "Divalidasi pada proyek nyata yang tidak dipakai melatih") : t("Validated on synthetic test data", "Divalidasi pada data uji sintetis")}</p>
-        <p className="mt-1.5 whitespace-nowrap font-mono-numbers text-[30px] font-medium leading-none text-ink">
-          {fmtAuc(auc)} <span className="text-sm text-ink-2">ROC-AUC</span>
-        </p>
-        <p className="mt-2 text-xs text-ink-2">
-          {real ? t(`${projects} real projects the model never saw`, `${projects} proyek nyata yang belum pernah dilihat model`) : t("Synthetic test split", "Pembagian uji sintetis")} · {t("rule-based scoring:", "penilaian berbasis aturan:")}{" "}
-          <span className="whitespace-nowrap font-mono-numbers text-ink">{fmtAuc(baseline)}</span>
-        </p>
-      </div>
-      <dl className="grid grid-cols-2">
-        {breakdown.map((item, idx) => (
-          <div
-            key={item.label}
-            className={`px-4 py-4 ${idx < 2 ? "border-b border-rule" : ""} ${idx % 2 === 0 ? "border-r border-rule" : ""}`}
-          >
-            <dt className="text-xs text-ink-2">{item.label}</dt>
-            <dd className="mt-1 whitespace-nowrap font-mono-numbers text-lg font-medium text-ink">{item.value}</dd>
-            <dd className="text-xs text-ink-3">{item.meta}</dd>
+    <section aria-label={t("Model validation", "Validasi model")}>
+      <p className="text-[44px] font-bold leading-none text-stamp-deep">
+        {fmtAuc(auc)} <span className="text-base font-semibold">ROC-AUC</span>
+      </p>
+      <p className="mt-3 max-w-[62ch] text-sm text-ink-2">
+        {real
+          ? t(
+              `How well it ranks late tasks above on-time ones, on ${projects} real projects it never saw. Rule-based scoring reaches ${fmtAuc(baseline)}.`,
+              `Seberapa baik model menempatkan tugas terlambat di atas tugas tepat waktu, pada ${projects} proyek nyata yang belum pernah dilihatnya. Penilaian berbasis aturan mencapai ${fmtAuc(baseline)}.`
+            )
+          : t(`Measured on synthetic test data. Rule-based scoring reaches ${fmtAuc(baseline)}.`, `Diukur pada data uji sintetis. Penilaian berbasis aturan mencapai ${fmtAuc(baseline)}.`)}
+      </p>
+      <dl className="mt-7 grid grid-cols-2 gap-x-10 gap-y-6 [@container(min-width:760px)]:grid-cols-4">
+        {breakdown.map((item) => (
+          <div key={item.label} className="flex flex-col-reverse justify-end border-t-2 border-rule pt-3">
+            <dd className="text-sm text-ink-2">{item.meta}</dd>
+            <dt className="text-sm font-semibold">{item.label}</dt>
+            <dd className="tabular text-2xl font-bold">{item.value}</dd>
           </div>
         ))}
       </dl>
     </section>
   );
-};
+}

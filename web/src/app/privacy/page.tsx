@@ -3,12 +3,12 @@ import Link from "next/link";
 import { LegalPage } from "@/components/legal/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Privacy · MDIP",
+  title: "Privacy | MDIP",
   description: "Draft privacy notice: what MDIP collects, why, who processes it and how long it is kept.",
 };
 
 const securityLink = (label: string) => (
-  <Link href="/security" className="font-medium text-stamp hover:underline">
+  <Link href="/security" className="font-medium text-stamp underline">
     {label}
   </Link>
 );

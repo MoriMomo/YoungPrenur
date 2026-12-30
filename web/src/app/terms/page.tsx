@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/legal/LegalPage";
 
 export const metadata: Metadata = {
-  title: "Terms · MDIP",
+  title: "Terms | MDIP",
   description: "Draft terms of service for MDIP pilots and subscriptions.",
 };
 

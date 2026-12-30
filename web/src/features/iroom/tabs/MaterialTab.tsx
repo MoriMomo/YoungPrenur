@@ -1,84 +1,45 @@
 "use client";
 
 import React from "react";
-import { MessageSquareText } from "lucide-react";
 import { MaterialDeliveryItem } from "@/types";
-import { IRoomTable } from "../IRoomTable";
+import { Verdict, VerdictTone } from "@/components/ui/Verdict";
 import { useT } from "@/lib/i18n";
+import { RecordName } from "../IRoomTable";
+import { station, StreamProps, StreamView } from "../StreamView";
 
-interface MaterialTabProps {
-  searchQuery: string;
-  handleInspectWithAI: (entityName: string, detail: string) => void;
-  materials: MaterialDeliveryItem[];
-}
+const TONE: Record<MaterialDeliveryItem["status"], VerdictTone> = { Critical: "hold", "At Risk": "warn", Normal: "pass" };
 
-export function MaterialTab({ searchQuery, handleInspectWithAI, materials }: MaterialTabProps) {
+/** Each drum is a material lot: the taller it stands, the more hours of stock are left. */
+export function MaterialTab({ rows, search, onAsk }: StreamProps<MaterialDeliveryItem>) {
   const t = useT();
+  const hours = (m: MaterialDeliveryItem) => t(`${m.stockCoverHours} hours left`, `sisa ${m.stockCoverHours} jam`);
   return (
-    <IRoomTable
-      headers={[
-        "Part Number & Material",
-        "Supplier",
-        "ETA & Cover Window",
-        "Risk Score",
-        "Purchase Order",
-        "Copilot Action",
+    <StreamView
+      rows={rows}
+      matches={(m) => `${m.partNumber} ${m.supplier}`.toLowerCase().includes(search)}
+      tone={(m) => TONE[m.status]}
+      scene={(shown) => ({
+        name: "cpm",
+        params: { tasks: shown.map((m) => station(m.partNumber, TONE[m.status], "", 0, m.stockCoverHours)), days: t("hours", "jam"), apart: true },
+      })}
+      columns={[
+        { label: t("Part", "Part"), cell: (m) => <RecordName title={m.partNumber} sub={m.description} /> },
+        { label: t("Supplier", "Pemasok"), cell: (m) => m.supplier },
+        { label: t("Arrives", "Tiba"), cell: (m) => m.eta },
+        { label: t("Stock", "Stok"), cell: (m) => <span className={m.status === "Critical" ? "font-bold text-hold" : ""}>{hours(m)}</span> },
+        { label: t("Shortage risk", "Risiko kehabisan"), cell: (m) => <Verdict tone={TONE[m.status]}>{`${t(m.status)} ${Math.round(m.riskScore * 100)}%`}</Verdict> },
+        { label: "PO", cell: (m) => m.openPo },
       ]}
-    >
-      {materials
-            .filter(
-              (m) =>
-                m.partNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                m.supplier.toLowerCase().includes(searchQuery.toLowerCase())
-            )
-            .map((mat) => (
-              <tr key={mat.id} className="hover:bg-paper transition-colors">
-                <td className="py-3 px-3">
-                  <div className="font-medium text-ink">{mat.partNumber}</div>
-                  <div className="text-xs text-ink-3 truncate max-w-xs">
-                    {mat.description}
-                  </div>
-                </td>
-                <td className="py-3 px-3 text-ink-2 font-medium">{mat.supplier}</td>
-                <td className="py-3 px-3">
-                  <div className="font-medium text-ink">{mat.eta}</div>
-                  <div className="text-xs text-hold font-mono-numbers font-medium">
-                    {mat.stockCoverHours}h stock cover left
-                  </div>
-                </td>
-                <td className="py-3 px-3">
-                  <span
-                    className={`inline-block px-2 py-0.5 rounded text-xs font-medium border ${
-                      mat.status === "Critical"
-                        ? "bg-hold-wash text-hold border-hold-line"
-                        : mat.status === "At Risk"
-                        ? "bg-warn-wash text-warn border-warn-line"
-                        : "bg-pass-wash text-pass border-pass-line"
-                    }`}
-                  >
-                    {t(mat.status)} ({(mat.riskScore * 100).toFixed(0)}%)
-                  </span>
-                </td>
-                <td className="py-3 px-3 font-mono-numbers text-stamp font-semibold">
-                  {mat.openPo}
-                </td>
-                <td className="py-3 px-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleInspectWithAI(
-                        mat.partNumber,
-                        `Stock cover ${mat.stockCoverHours}h vs Lead time ${mat.supplierLeadDays}d, PO ${mat.openPo}`
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-stamp hover:bg-stamp-deep text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer"
-                  >
-                    <MessageSquareText className="w-3 h-3 text-stamp" />
-                    <span>{t("Mitigate")}</span>
-                  </button>
-                </td>
-              </tr>
-            ))}
-    </IRoomTable>
+      lead={(m) => ({
+        name: `${m.partNumber}, ${m.supplier}`,
+        text: t(
+          `${m.stockCoverHours} hours of stock are left, and this supplier takes ${m.supplierLeadDays} days to deliver.`,
+          `Stok tersisa ${m.stockCoverHours} jam, sedangkan pemasok ini butuh ${m.supplierLeadDays} hari untuk mengirim.`
+        ),
+        note: t(`Open order ${m.openPo}, expected ${m.eta}`, `PO terbuka ${m.openPo}, perkiraan tiba ${m.eta}`),
+      })}
+      action={t("Mitigate", "Mitigasi")}
+      onAction={(m) => onAsk(m.partNumber, `Stock cover ${m.stockCoverHours}h vs Lead time ${m.supplierLeadDays}d, PO ${m.openPo}`)}
+    />
   );
 }
