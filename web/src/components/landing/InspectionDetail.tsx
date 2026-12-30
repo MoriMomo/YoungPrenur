@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { useT } from "@/lib/i18n";
 import { TONE_TEXT } from "@/components/ui/Verdict";
-import { InspectionRow, verdictFor } from "./inspection";
+import { InspectionRow, reasonText, verdictFor } from "./inspection";
 
 type T = ReturnType<typeof useT>;
 
@@ -53,8 +53,8 @@ function drawerCopy(row: InspectionRow, t: T): DrawerCopy {
       next:
         overrun > 0
           ? t(
-              `A supervisor needs to sign off. Check whether ${wc} can win back +${overrun} d by reordering work or overtime, or approve a new schedule.`,
-              `Perlu persetujuan supervisor. Pastikan apakah ${wc} bisa mengejar +${overrun} ${d} lewat urutan kerja baru atau lembur, atau setujui jadwal baru.`
+              `A supervisor needs to sign off. Check whether ${wc} can win back ${overrun} ${overrun === 1 ? "day" : "days"} by reordering work or overtime, or approve a new schedule.`,
+              `Perlu persetujuan supervisor. Pastikan apakah ${wc} bisa mengejar ${overrun} hari lewat urutan kerja baru atau lembur, atau setujui jadwal baru.`
             )
           : upstream > 0
             ? t(
@@ -112,11 +112,14 @@ export function InspectionDetail({
   row,
   sop,
   className = "",
+  brief = false,
   children,
 }: {
   row: InspectionRow;
   sop?: SopQuote;
   className?: string;
+  /** Only the reasons and the next step, without the schedule facts. */
+  brief?: boolean;
   /** Controls for deciding on the task; a link to the scheduler takes their place when there are none. */
   children?: React.ReactNode;
 }) {
@@ -145,18 +148,20 @@ export function InspectionDetail({
   return (
     // Sized by its container: the dashboard column is narrower than the landing page.
     <div className={`@container ${className}`}>
-      <div className="grid gap-x-11 gap-y-9 @2xl:grid-cols-2 @min-[60rem]:grid-cols-[1.05fr_1fr_1.35fr]">
-        <div>
-          <h4 className="text-base font-semibold text-stamp-deep">{t("Schedule facts", "Fakta jadwal")}</h4>
-          <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
-            {facts.map((f) => (
-              <div key={f.label} className="flex flex-col-reverse justify-end">
-                <dt className="text-sm text-ink-2">{f.label}</dt>
-                <dd className={`tabular font-semibold leading-tight ${f.big ? "text-[30px]" : "text-xl"} ${f.late ? "text-hold" : ""}`}>{f.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
+      <div className={`grid gap-x-11 gap-y-9 ${brief ? "@2xl:grid-cols-[1fr_1.6fr]" : "@2xl:grid-cols-2 @min-[60rem]:grid-cols-[1.05fr_1fr_1.35fr]"}`}>
+        {!brief && (
+          <div>
+            <h4 className="text-base font-semibold text-stamp-deep">{t("Schedule facts", "Fakta jadwal")}</h4>
+            <dl className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
+              {facts.map((f) => (
+                <div key={f.label} className="flex flex-col-reverse justify-end">
+                  <dt className="text-sm text-ink-2">{f.label}</dt>
+                  <dd className={`tabular font-semibold leading-tight ${f.big ? "text-[30px]" : "text-xl"} ${f.late ? "text-hold" : ""}`}>{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
 
         <div>
           <h4 className="text-base font-semibold text-stamp-deep">{copy.heading}</h4>
@@ -164,7 +169,7 @@ export function InspectionDetail({
             <ol className="mt-3 space-y-2.5">
               {drivers.map((dr, i) => (
                 <li key={dr} className={i === 0 ? `text-xl font-semibold ${TONE_TEXT[tone]}` : "text-base"}>
-                  {t(dr)}
+                  {reasonText(dr, t)}
                 </li>
               ))}
             </ol>
@@ -173,7 +178,7 @@ export function InspectionDetail({
           <p className="mt-3 text-sm text-ink-2">{copy.footnote}</p>
         </div>
 
-        <div className="@2xl:@max-[60rem]:col-span-2">
+        <div className={brief ? "" : "@2xl:@max-[60rem]:col-span-2"}>
           <h4 className="text-base font-semibold text-stamp-deep">{t("What happens next", "Langkah berikutnya")}</h4>
           <p className="mt-3 text-base">{copy.next}</p>
 

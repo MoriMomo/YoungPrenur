@@ -4,39 +4,14 @@ import React, { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { DecisionAction, KnowledgeDoc, WbsTask } from "@/types";
-import { InspectionDetail, SopQuote } from "@/components/landing/InspectionDetail";
+import { actionIdFor, reasonFor, TaskWhy } from "./TaskWhy";
 import { InspectionRow, rowFromTask, rowsForScene, toSceneTask, verdictFor } from "@/components/landing/inspection";
 import { Scene3D, useScene } from "@/components/three/Scene3D";
-import { Button } from "@/components/ui/Button";
 import { RiskBar } from "@/components/ui/RiskBar";
 import { Verdict } from "@/components/ui/Verdict";
 import { useT } from "@/lib/i18n";
 
 gsap.registerPlugin(useGSAP);
-
-/** Same id the backend gives the decision for a task. */
-export const actionIdFor = (code: string) => `act-${code.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
-
-/** The clause of the cited SOP that shares the most words with the task. */
-function quoteFor(row: InspectionRow, action: DecisionAction | undefined, docs: KnowledgeDoc[]): SopQuote | undefined {
-  const doc = docs.find((d) => d.code === action?.sourceDoc);
-  if (!doc) return undefined;
-  const words = new Set(`${row.task} ${row.workCenter ?? ""}`.toLowerCase().match(/[a-z0-9]{4,}/g) ?? []);
-  const shared = (text: string) => [...words].filter((w) => text.toLowerCase().includes(w)).length;
-  const [best] = [...doc.sections].sort((a, b) => shared(b.content) - shared(a.content));
-  return { code: doc.code, clause: best?.clause, text: best?.content };
-}
-
-function RiskVerdict({ row }: { row: InspectionRow }) {
-  const t = useT();
-  const v = verdictFor(row);
-  return (
-    <Verdict tone={v.tone}>
-      {t(v.label)}
-      {row.risk !== null && ` ${Math.round(row.risk * 100)}%`}
-    </Verdict>
-  );
-}
 
 /** Every task, riskiest first; the notch on each bar is where the model starts to warn. */
 function AllTasks({ rows, tasks, cutoff, onSelect }: { rows: InspectionRow[]; tasks: WbsTask[]; cutoff: number; onSelect: (code: string) => void }) {
@@ -115,14 +90,13 @@ function AllTasks({ rows, tasks, cutoff, onSelect }: { rows: InspectionRow[]; ta
   );
 }
 
-/** The uploaded schedule as a 3D timeline with one task explained below it, or as a table of every task. */
+/** The schedule as a 3D timeline of its riskiest tasks, or as a table of every task. Selecting a task explains it below. */
 export function CriticalPath({
   tasks,
   actions,
   docs,
   cutoff,
   revision,
-  onReview,
 }: {
   tasks: WbsTask[];
   actions: DecisionAction[];
@@ -131,7 +105,6 @@ export function CriticalPath({
   cutoff: number;
   /** Changes with every uploaded schedule, so the bars fill in again. */
   revision: number;
-  onReview: (action: DecisionAction) => void;
 }) {
   const t = useT();
   const board = useScene();
@@ -139,30 +112,24 @@ export function CriticalPath({
   const [picked, setPicked] = useState<string | null>(null);
 
   const rows = tasks.map(rowFromTask);
-  const shown = rowsForScene(rows, 12);
-  const row = rows.find((r) => r.code === picked) ?? rowsForScene(rows, 1)[0];
-  const at = shown.findIndex((r) => r.code === row.code);
+  const shown = rowsForScene(rows, 8);
+  const row = rows.find((r) => r.code === picked);
+  const at = shown.findIndex((r) => r.code === picked);
   useEffect(() => {
     board.select(...(at >= 0 ? [at] : []));
   }, [board, at]);
 
-  const action = actions.find((a) => a.id === actionIdFor(row.code));
   const tabs = [
     { id: "timeline" as const, label: t("Timeline", "Linimasa") },
     { id: "table" as const, label: t(`All tasks (${rows.length})`, `Semua tugas (${rows.length})`) },
   ];
 
   return (
-    <section aria-labelledby="critical-path-title" className="mt-14">
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
-        <div>
-          <h2 id="critical-path-title" className="section-title">
-            {t("Critical path and delay risk", "Jalur kritis dan risiko terlambat")}
-          </h2>
-          <p className="mt-1 text-sm text-ink-2">
-            {t("Dashed outline: plan. Solid bar: forecast, coloured by verdict.", "Garis putus-putus: rencana. Batang solid: prakiraan, diwarnai sesuai putusan.")}
-          </p>
-        </div>
+    <section aria-labelledby="schedule-title" className="mt-16">
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <h2 id="schedule-title" className="section-title">
+          {t("Where the delay is", "Di mana keterlambatannya")}
+        </h2>
         <div role="tablist" aria-label={t("Schedule view", "Tampilan jadwal")} className="flex gap-7">
           {tabs.map((tab) => (
             <button key={tab.id} type="button" role="tab" id={`cp-tab-${tab.id}`} aria-selected={view === tab.id} aria-controls="cp-panel" onClick={() => setView(tab.id)} className="tab">
@@ -191,45 +158,27 @@ export function CriticalPath({
               introKey={revision}
               params={{ tasks: shown.map((r, i) => toSceneTask(r, i, t)), day: t("d", "h") }}
               onPick={(i) => setPicked(shown[Number(i)].code)}
-              className="mt-5 h-[300px] overflow-hidden rounded-xl bg-sheet-sunk sm:h-[clamp(380px,30vw,440px)]"
+              className="mt-5 h-[300px] overflow-hidden rounded-xl bg-sheet-sunk sm:h-[clamp(360px,28vw,420px)]"
             />
-            <div role="group" aria-label={t("Select a task", "Pilih tugas")} className="mt-6 flex flex-wrap gap-3">
-              {shown.map((r) => (
-                <button key={r.code} type="button" aria-pressed={r.code === row.code} onClick={() => setPicked(r.code)} className="chip tabular !px-3.5 text-sm">
-                  {r.code} <RiskVerdict row={r} />
-                </button>
-              ))}
-            </div>
+            <p className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+              <Verdict tone="hold">{t("Likely late", "Kemungkinan terlambat")}</Verdict>
+              <Verdict tone="warn">{t("Watch", "Pantau")}</Verdict>
+              <Verdict tone="pass">{t("On time", "Tepat waktu")}</Verdict>
+              <span className="text-ink-2">{t("Dashed outline is the plan", "Garis putus-putus adalah rencana")}</span>
+              {shown.length < rows.length && (
+                <span className="text-ink-2">{t(`${shown.length} riskiest of ${rows.length} tasks`, `${shown.length} tugas paling berisiko dari ${rows.length}`)}</span>
+              )}
+            </p>
 
-            <article key={row.code} className="mt-9 animate-open">
-              <div className="mb-7 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b-[3px] border-stamp-deep pb-3 text-xl">
-                <h3 className="font-bold">
-                  {row.code} {t(row.task)}
-                </h3>
-                <RiskVerdict row={row} />
-              </div>
-              <InspectionDetail row={row} sop={quoteFor(row, action, docs)}>
-                {action && (
-                  <div className="mt-6">
-                    {action.flagged ? (
-                      <p className="text-lg font-semibold">
-                        {action.status === "overridden" ? t("Overridden.", "Dibatalkan.") : t("Authorized.", "Disetujui.")}{" "}
-                        <a href="#decision-log" className="textlink">
-                          {t("See the decision log", "Lihat log keputusan")}
-                        </a>
-                      </p>
-                    ) : (
-                      <Button onClick={() => onReview(action)}>{t("Review and decide", "Tinjau dan putuskan")}</Button>
-                    )}
-                    <p className="mt-4 text-sm text-ink-2">
-                      {t("Owner:", "Pemilik:")} <b className="font-semibold text-ink">{t(action.owner)}</b>
-                      <br />
-                      {t("Due:", "Batas waktu:")} <b className="font-semibold text-ink">{t(action.due)}</b>
-                    </p>
-                  </div>
-                )}
-              </InspectionDetail>
-            </article>
+            {row ? (
+              <article key={row.code} className="mt-8 animate-open border-t border-rule pt-6">
+                <h3 className="text-xl font-semibold leading-snug">{t(row.task)}</h3>
+                <p className="mb-6 mt-1 text-ink-2">{reasonFor(row, t)}</p>
+                <TaskWhy row={row} action={actions.find((a) => a.id === actionIdFor(row.code))} docs={docs} />
+              </article>
+            ) : (
+              <p className="mt-2 text-sm text-ink-2">{t("Select a bar to see the reason.", "Pilih batang untuk melihat alasannya.")}</p>
+            )}
           </>
         )}
       </div>

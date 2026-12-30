@@ -17,7 +17,7 @@ export type SceneTask = {
 
 export type SceneName =
   | "line" | "upload" | "steps" | "gantt" | "method" | "roles" | "pilot" | "tier"
-  | "addon" | "medal" | "gate" | "sop" | "cpm" | "kpi" | "ledger";
+  | "addon" | "medal" | "gate" | "sop" | "cpm" | "ledger";
 
 export type SceneParams = {
   tasks?: SceneTask[];
@@ -33,7 +33,6 @@ export type SceneParams = {
   labels?: string[];
   tones?: VerdictTone[];
   n?: number;
-  value?: number;
   light?: boolean;
   /** The camera tracks page scroll. */
   travel?: boolean;

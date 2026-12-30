@@ -70,6 +70,21 @@ export function rowFromTask(task: WbsTask): InspectionRow {
   };
 }
 
+/** Everyday English for the model's reason labels (backend/ml/features.py); the Indonesian ones are already plain. */
+const PLAIN_REASON: Record<string, string> = {
+  "Activity duration": "It is a long task",
+  "Thin schedule float buffer": "Little or no spare time",
+  "On critical path (zero float)": "Sets the finish date, with no spare time",
+  "Forecast overrun vs. plan": "Forecast to take longer than planned",
+  "Upstream predecessor slippage": "Earlier tasks are running late",
+  "External vendor / subcontract dependency": "Depends on an outside vendor",
+  "Dependency fan-in": "Waits for several other tasks",
+  "Work-center capacity load": "The work station is busy",
+  "Drawing revision churn": "Drawings keep changing",
+  "Quality / metrology gate": "Has to pass a quality check",
+};
+export const reasonText = (label: string, t: (en: string, id?: string) => string) => t(PLAIN_REASON[label] ?? label, t(label));
+
 export function verdictFor(row: InspectionRow): { tone: VerdictTone; label: string } {
   if (row.done) return { tone: "neutral", label: "Complete" };
   if (row.risk === null) return { tone: "neutral", label: "Not scored" };

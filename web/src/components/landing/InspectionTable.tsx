@@ -12,7 +12,7 @@ import { Verdict } from "@/components/ui/Verdict";
 import { Scene3D } from "@/components/three/Scene3D";
 import { KNOWLEDGE_DOCS } from "@/lib/mock-data";
 import { InspectionDetail } from "./InspectionDetail";
-import { Decision, InspectionRow, verdictFor } from "./inspection";
+import { Decision, InspectionRow, reasonText, verdictFor } from "./inspection";
 
 gsap.registerPlugin(useGSAP);
 
@@ -201,7 +201,7 @@ export function InspectionTable({
                     )}
                   </td>
                   <td className="text-base text-ink-2 min-[1101px]:w-[18%]">
-                    {r.drivers?.[0] ? t(r.drivers[0]) : r.done ? "" : t("None reported", "Tidak ada")}
+                    {r.drivers?.[0] ? reasonText(r.drivers[0], t) : r.done ? "" : t("None reported", "Tidak ada")}
                   </td>
                   <td className="text-lg">
                     <span className="flex items-center justify-between gap-3">

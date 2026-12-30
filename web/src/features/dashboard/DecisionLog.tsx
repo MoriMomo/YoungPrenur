@@ -11,20 +11,17 @@ import { useT } from "@/lib/i18n";
 export function DecisionLog({ entries }: { entries: AuditLogEntry[] }) {
   const t = useT();
   return (
-    <section id="decision-log" aria-labelledby="decision-log-title" className="mt-16 scroll-mt-28">
-      <div className="flex flex-wrap items-center gap-x-9 gap-y-2">
+    <details className="border-t border-rule py-5">
+      <summary className="cursor-pointer text-lg font-semibold">{t(`Decision log (${entries.length})`, `Log keputusan (${entries.length})`)}</summary>
+      <div className="mt-3 flex flex-wrap items-center gap-x-9 gap-y-2">
         <Scene3D name="ledger" introKey={entries.length} params={{ n: entries.length }} className="h-[150px] !w-[210px] shrink-0" />
         <div className="min-w-0 flex-1 basis-[320px]">
-          <h2 id="decision-log-title" className="section-title">
-            {t("Decision log", "Log keputusan")}
-          </h2>
-          <p className="mt-1.5 max-w-[62ch] text-sm text-ink-2">
+          <p className="max-w-[62ch] text-sm text-ink-2">
             {t(
               "Every approval or override is kept with the reviewer's role, the SOP it cites, the note and the time (ISO 9001 clause 7.5, AS9100D).",
               "Setiap persetujuan atau pembatalan dicatat beserta peran peninjau, SOP yang dikutip, catatan, dan waktunya (ISO 9001 klausul 7.5, AS9100D)."
             )}
           </p>
-          <p className="mt-2 font-semibold">{t(`${entries.length} recorded`, `${entries.length} tercatat`)}</p>
         </div>
       </div>
 
@@ -59,6 +56,6 @@ export function DecisionLog({ entries }: { entries: AuditLogEntry[] }) {
           ))}
         </div>
       )}
-    </section>
+    </details>
   );
 }

@@ -337,19 +337,19 @@ function gantt(v: View) {
   const tasks = v.params.tasks ?? [];
   const n = Math.max(1, tasks.length);
   const horizon = Math.max(1, v.params.horizon ?? 0, ...tasks.map((t) => t.start + Math.max(t.plan, t.forecast)));
-  const U = 15.5 / horizon;
   const X0 = -5.2;
   const row = 1.22;
   const depth = n * row + 0.7;
-  const day = (d: number) => X0 + d * U;
   const mid = !v.narrow && v.host.clientWidth < 1150;
-  v.frame = {
-    t: [v.narrow ? 1.5 : mid ? -1.2 : 0.1, 0, 0.35],
-    dir: [0, 0.95, 0.7],
-    w: v.narrow ? 19.5 : mid ? 25 : 23,
-    h: depth * 0.83 + 1.6,
-  };
-  box(v.scene, 16.2, 0.14, depth, C.white, day(horizon / 2), -0.22, 0, 0.06);
+  const w = v.narrow ? 19.5 : mid ? 25 : 23;
+  const h = depth * 0.83 + 1.6;
+  // Many rows make the view wider than the board needs; the bars and names share that room.
+  const spare = Math.max(0, (h * v.host.clientWidth) / Math.max(1, v.host.clientHeight) - w);
+  const span = 15.5 + spare * 0.75;
+  const U = span / horizon;
+  const day = (d: number) => X0 + d * U;
+  v.frame = { t: [(v.narrow ? 1.5 : mid ? -1.2 : 0.1) + spare * 0.25, 0, 0.35], dir: [0, 0.95, 0.7], w: w + spare, h };
+  box(v.scene, span + 0.7, 0.14, depth, C.white, day(horizon / 2), -0.22, 0, 0.06);
   [...new Set([0, 1, 2, 3, 4].map((i) => Math.round((horizon * i) / 4)))].forEach((d) => {
     box(v.scene, 0.04, 0.02, depth - 0.3, C.steel, day(d), -0.08, 0, 0.005);
     v.label({ text: `${v.params.day}${d}` }, () => vec(day(d), 0, depth / 2 + 0.45), "axis");
@@ -717,39 +717,6 @@ function cpm(v: View) {
   v.onSelect = (i) => v.raise([`t${i}`], 0.6);
 }
 
-function kpi(v: View) {
-  v.frame = { t: [0, 0.75, 0], dir: [0.7, 0.65, 1], w: 4.6, h: 2.5 };
-  const g = group(v.scene);
-  if (v.params.n === 0) {
-    const tones = (v.params.tones ?? []).slice(0, 8);
-    const gap = 0.64;
-    const height = (t: VerdictTone) => (t === "hold" ? 1.15 : 0.55);
-    const cubes = tones.map((t, i) => box(g, 0.52, height(t), 0.62, t === "hold" ? TONE.hold : C.steel, (i - (tones.length - 1) / 2) * gap));
-    once(v, g, ripple(cubes, 0.35, 0.45));
-  } else if (v.params.n === 1) {
-    const bars = [0, 1, 2, 3].map((i) => box(g, 0.6, 0.35 + i * 0.3, 0.8, C.blue, -1.05 + i * 0.7, 0, 0, 0.09));
-    once(v, g, (p) =>
-      bars.forEach((d, i) => {
-        d.scale.y = 1 + swing(p) * 0.35;
-        d.position.y = ((0.35 + i * 0.3) * d.scale.y) / 2;
-      })
-    );
-  } else if (v.params.n === 2) {
-    // A gauge filled to the project's own risk.
-    const h = 1.6;
-    const full = Math.max(0.04, Math.min(1, (v.params.value ?? 0) / 100));
-    const fill = cyl(g, 0.62, h * full, full >= 0.6 ? TONE.hold : full >= 0.3 ? TONE.warn : TONE.pass);
-    cyl(g, 0.66, h, 0xffffff, 0, 0, 0, { transparent: true, opacity: 0.3, depthWrite: false }).castShadow = false;
-    once(v, g, (p) => {
-      fill.scale.y = Math.max(0.05, p);
-      fill.position.y = (h * full * fill.scale.y) / 2;
-    });
-  } else {
-    const e = emblem(group(g, 0, 0.9, 0), 0.62);
-    once(v, g, (p) => (e.rotation.y = p * Math.PI * 2));
-  }
-}
-
 /** One slab per record, the first record on top. With `tones` each slab shows its verdict and can be picked; without them the newest is blue. */
 function ledger(v: View) {
   const { tones } = v.params;
@@ -768,5 +735,5 @@ function ledger(v: View) {
 }
 
 export const SCENES: Record<SceneName, (v: View) => void> = {
-  line, upload, steps, gantt, method, roles, pilot, tier, addon, medal, gate, sop, cpm, kpi, ledger,
+  line, upload, steps, gantt, method, roles, pilot, tier, addon, medal, gate, sop, cpm, ledger,
 };

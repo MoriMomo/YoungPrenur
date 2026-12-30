@@ -6,16 +6,16 @@ import {
   useDashboard,
   writeStoredUserSchedule,
 } from "@/features/workspace/dashboard-context";
-import { KpiCards } from "@/features/risks/KpiCards";
 import { ModelCardStrip } from "@/features/risks/ModelCardStrip";
 import { DecisionBrief } from "@/features/risks/DecisionBrief";
-import { actionIdFor, CriticalPath } from "@/features/dashboard/CriticalPath";
+import { CriticalPath } from "@/features/dashboard/CriticalPath";
+import { actionIdFor } from "@/features/dashboard/TaskWhy";
 import { DecisionLog } from "@/features/dashboard/DecisionLog";
 import { StartHere } from "@/features/dashboard/StartHere";
 import { ScheduleUploader } from "@/features/scheduler/ScheduleUploader";
 import { rowFromTask, verdictFor } from "@/components/landing/inspection";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Button, LinkButton } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { Cube } from "@/components/ui/Cube";
 import { ROLE_PRESETS } from "@/lib/mock-data";
 import {
@@ -181,13 +181,27 @@ export default function DashboardOverviewPage() {
     return aMatch - bMatch;
   });
 
-  const onPlan = tasks.filter((t) => t.actualDays <= t.plannedDays).length;
   const hold = tasks.filter((t) => verdictOf(t) === "hold").length;
-  const pendingActions = activeActions.filter((a) => !a.flagged);
-  const urgent = pendingActions.filter((a) => a.urgency === "Urgent").length;
-  // A schedule parsed in the browser has no simulation behind it.
+  const riskOf = new Map(tasks.map((t) => [actionIdFor(t.code), t.delayRisk]));
+  const pendingActions = activeActions.filter((a) => !a.flagged).toSorted((a, b) => (riskOf.get(b.id) ?? 0) - (riskOf.get(a.id) ?? 0));
+  // A schedule parsed in the browser has no simulation behind it, so nothing can be said about the due date.
   const simulated = /monte carlo/i.test(prediction?.methodology ?? "");
-  const d = tr("d", "h");
+  const slip = Math.round(prediction?.estimated_project_slippage_days ?? 0);
+  const days = slip === 1 ? "day" : "days";
+  const miss = Math.round(prediction?.overall_delay_probability ?? 0);
+
+  const headline = !prediction
+    ? tr("Risk overview", "Ringkasan risiko")
+    : slip < 1
+      ? tr("On track to finish as planned", "Sesuai jalur untuk selesai tepat rencana")
+      : simulated
+        ? tr(`Likely to finish ${slip} ${days} behind plan`, `Kemungkinan selesai ${slip} hari lebih lambat dari rencana`)
+        : tr(`Tasks run ${slip} ${days} over plan in total`, `Total tugas melebihi rencana ${slip} hari`);
+  const dueDate = !simulated
+    ? ""
+    : miss >= 95
+      ? tr("The due date will almost certainly be missed.", "Tenggat hampir pasti terlewati.")
+      : tr(`There is a ${miss}% chance of missing the due date.`, `Peluang melewati tenggat ${miss}%.`);
 
   const handleExportSummary = () => {
     downloadOperationalExport(selectedRole, activeActions, auditLog);
@@ -197,15 +211,12 @@ export default function DashboardOverviewPage() {
   return (
     <>
       <PageHeader
-        title={tr("Risk overview", "Ringkasan risiko")}
+        title={headline}
         description={
           prediction ? (
             <>
               <b className="font-semibold text-ink">{prediction.project_name || prediction.filename}</b>
-              {tr(
-                `: ${onPlan} of ${tasks.length} tasks on plan (${Math.round((onPlan / tasks.length) * 100)}%), ${prediction.critical_path_tasks_count} on the critical path.`,
-                `: ${onPlan} dari ${tasks.length} tugas sesuai rencana (${Math.round((onPlan / tasks.length) * 100)}%), ${prediction.critical_path_tasks_count} di jalur kritis.`
-              )}
+              {tr(`: ${hold} of ${tasks.length} tasks are likely to run late. ${dueDate}`, `: ${hold} dari ${tasks.length} tugas kemungkinan terlambat. ${dueDate}`)}
             </>
           ) : loadingSchedule ? undefined : (
             tr("Upload a schedule to see which tasks may run late, and why.", "Unggah jadwal untuk melihat tugas mana yang berisiko terlambat, dan alasannya.")
@@ -213,15 +224,9 @@ export default function DashboardOverviewPage() {
         }
         actions={
           prediction && (
-            <>
-              <LinkButton href="/dashboard/scheduler" variant="secondary">
-                {tr("Open scheduler", "Buka penjadwal")}
-              </LinkButton>
-              <Button variant="secondary" onClick={handleExportSummary}>
-                {tr("Export brief", "Ekspor ringkasan")}
-              </Button>
-              {pendingActions[0] && <Button onClick={() => setReviewingAction(pendingActions[0])}>{tr("Review top priority", "Tinjau prioritas utama")}</Button>}
-            </>
+            <Button variant="secondary" onClick={handleExportSummary}>
+              {tr("Export brief", "Ekspor ringkasan")}
+            </Button>
           )
         }
       />
@@ -233,7 +238,7 @@ export default function DashboardOverviewPage() {
         </p>
       )}
 
-      {!loadingSchedule && <StartHere hasSchedule={Boolean(prediction)} />}
+      {!loadingSchedule && !prediction && <StartHere hasSchedule={false} />}
 
       {!loadingSchedule && !prediction && (
         <div className="mt-10">
@@ -251,59 +256,24 @@ export default function DashboardOverviewPage() {
 
       {prediction && tasks.length > 0 && (
         <>
-          <div className="mt-6">
-            <KpiCards
-              kpis={[
-                {
-                  label: tr("Tasks on hold", "Tugas ditahan"),
-                  value: hold,
-                  format: (n) => `${Math.round(n)} / ${tasks.length}`,
-                  note: tr(`${tasks.length - onPlan} forecast over plan`, `${tasks.length - onPlan} diperkirakan melebihi rencana`),
-                  scene: { n: 0, tones: tasks.map(verdictOf) },
-                  tone: hold > 0 ? "text-hold" : "text-pass",
-                },
-                {
-                  label: tr("Expected delay", "Perkiraan mundur"),
-                  value: prediction.estimated_project_slippage_days,
-                  format: (n) => `+${n.toFixed(1)} ${d}`,
-                  note: simulated ? tr("Middle of 2,000 simulations", "Nilai tengah 2.000 simulasi") : tr("Sum of days over plan", "Jumlah hari melebihi rencana"),
-                  scene: { n: 1 },
-                },
-                {
-                  label: tr("Deadline risk", "Risiko tenggat"),
-                  value: prediction.overall_delay_probability,
-                  format: (n) => `${n.toFixed(1)}%`,
-                  note: simulated ? tr("Due date = plan + 15% buffer", "Tenggat = rencana + cadangan 15%") : tr("Average risk in your file", "Rata-rata risiko di file Anda"),
-                  scene: { n: 2, value: prediction.overall_delay_probability },
-                },
-                {
-                  label: tr("Open decisions", "Keputusan terbuka"),
-                  value: pendingActions.length,
-                  format: (n) => String(Math.round(n)),
-                  note: tr(`${urgent} urgent, ${auditLog.length} recorded`, `${urgent} mendesak, ${auditLog.length} tercatat`),
-                  scene: { n: 3 },
-                },
-              ]}
-            />
-          </div>
-
+          <DecisionBrief actions={pendingActions} rows={tasks.map(rowFromTask)} docs={knowledgeDocs} onReviewAction={setReviewingAction} />
           <CriticalPath
             tasks={tasks}
             actions={activeActions}
             docs={knowledgeDocs}
             cutoff={modelCard.decision_threshold ?? DEFAULT_MODEL_CARD.decision_threshold!}
             revision={revision}
-            onReview={setReviewingAction}
           />
-          <DecisionBrief actions={activeActions} role={selectedRole} department={currentRolePreset.priorityDepartment} onReviewAction={setReviewingAction} />
-          <DecisionLog entries={auditLog} />
-
-          <section aria-labelledby="model-title" className="@container mt-16 border-t-2 border-rule pt-10">
-            <h2 id="model-title" className="section-title mb-6">
-              {tr("How far to trust the model", "Seberapa jauh model bisa dipercaya")}
-            </h2>
-            <ModelCardStrip card={modelCard} />
-          </section>
+          <StartHere hasSchedule />
+          <div className="mt-16 border-b border-rule">
+            <DecisionLog entries={auditLog} />
+            <details className="@container border-t border-rule py-5">
+              <summary className="cursor-pointer text-lg font-semibold">{tr("How reliable is this forecast?", "Seberapa andal prakiraan ini?")}</summary>
+              <div className="mt-6">
+                <ModelCardStrip card={modelCard} />
+              </div>
+            </details>
+          </div>
         </>
       )}
     </>
