@@ -53,6 +53,10 @@ export {
 } from "./iroom";
 export {
   type MlModelCard,
+  type PredictionVersion,
+  type PredictionVersionComparison,
   DEFAULT_MODEL_CARD,
   fetchMlModelCard,
+  fetchPredictionHistory,
+  fetchPredictionVersion,
 } from "./model";

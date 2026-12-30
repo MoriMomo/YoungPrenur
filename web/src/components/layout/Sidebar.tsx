@@ -12,6 +12,7 @@ import {
   LogOut,
   MessageSquareText,
   Layers,
+  History,
 } from "lucide-react";
 import { LangSwitch, useT } from "@/lib/i18n";
 
@@ -27,6 +28,7 @@ const NAV: { name: [string, string]; href: string; icon: typeof Layers }[] = [
   { name: ["Overview", "Ringkasan"], href: "/dashboard", icon: LayoutDashboard },
   { name: ["Plant records", "Catatan pabrik"], href: "/dashboard/iroom", icon: Layers },
   { name: ["Scheduler", "Penjadwal"], href: "/dashboard/scheduler", icon: CalendarClock },
+  { name: ["Prediction history", "Riwayat prediksi"], href: "/dashboard/history", icon: History },
   { name: ["SOP knowledge", "Pengetahuan SOP"], href: "/dashboard/knowledge", icon: BookOpen },
   { name: ["Copilot", "Copilot"], href: "/dashboard/copilot", icon: MessageSquareText },
 ];

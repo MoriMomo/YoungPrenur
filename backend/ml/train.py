@@ -107,10 +107,13 @@ def ingest_historical_schedule(
 
 MODEL_PARAMS: Dict[str, Any] = dict(
     n_estimators=300,
-    max_depth=4,
+    max_depth=3,
     learning_rate=0.05,
     subsample=0.9,
     colsample_bytree=0.9,
+    reg_alpha=0.5,
+    reg_lambda=3.0,
+    min_child_weight=3,
     random_state=SEED,
     n_jobs=2,
 )

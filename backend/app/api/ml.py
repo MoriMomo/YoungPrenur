@@ -38,6 +38,15 @@ def get_ml_history(
     }
 
 
+@router.get("/api/v1/ml/history/{version_id}")
+def get_ml_history_version(version_id: str, user: Dict[str, Any] = Depends(require_user)):
+    """One recorded version with its per-task predictions, next to the version before it for comparison."""
+    found = database.get_prediction_version(version_id, workspace=user["id"])
+    if not found:
+        raise HTTPException(status_code=404, detail="Version not found.")
+    return {"version": found[0], "previous": found[1]}
+
+
 def _require_admin_key(provided: Optional[str]) -> None:
     """Model retraining changes what every user sees, so it needs MDIP_ADMIN_KEY (sent as X-Admin-Key)."""
     expected = os.environ.get("MDIP_ADMIN_KEY", "")

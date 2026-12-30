@@ -53,6 +53,7 @@ from database.setup import (  # noqa: E402
 from database.versions import (  # noqa: E402
     compute_schedule_hash,
     compute_sop_hash,
+    get_prediction_version,
     get_prediction_versions,
     record_prediction_version,
     record_sop_change_version,
@@ -77,6 +78,7 @@ __all__ = [
     "delete_user_analysis",
     "get_audit_log",
     "get_decision_statuses",
+    "get_prediction_version",
     "get_prediction_versions",
     "get_sops",
     "get_stream",

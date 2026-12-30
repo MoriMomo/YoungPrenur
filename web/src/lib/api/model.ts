@@ -1,6 +1,6 @@
 /** The delay-risk model card (with an offline snapshot). */
 
-import { API_BASE } from "./client";
+import { API_BASE, apiFetch } from "./client";
 
 interface MlModelMetrics {
   n_tasks?: number;
@@ -52,6 +52,55 @@ export const DEFAULT_MODEL_CARD: MlModelCard = {
     },
   },
 };
+
+export interface PredictionVersion {
+  version_id: string;
+  created_at: string;
+  trigger: "upload" | "reset" | "retrain" | "sop_change";
+  project_name: string | null;
+  schedule_hash: string;
+  model_version: string | null;
+  sop_version_hash: string;
+  task_count: number;
+  high_risk_count: number;
+  overall_delay_probability: number | null;
+  p50_slippage_days: number | null;
+  p80_slippage_days: number | null;
+}
+
+interface PredictionVersionTask {
+  code: string;
+  task: string;
+  delay_risk: number;
+  expected_slip_days: number;
+}
+
+/** `tasks` is null for versions recorded before per-task predictions were kept. */
+type PredictionVersionDetail = PredictionVersion & { tasks: PredictionVersionTask[] | null };
+
+export interface PredictionVersionComparison {
+  version: PredictionVersionDetail;
+  previous: PredictionVersionDetail | null;
+}
+
+/** Newest first; null when the service cannot be reached. */
+export async function fetchPredictionHistory(limit: number): Promise<PredictionVersion[] | null> {
+  try {
+    const res = await apiFetch(`${API_BASE}/ml/history?limit=${limit}`);
+    return res.ok ? (await res.json()).versions : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchPredictionVersion(versionId: string): Promise<PredictionVersionComparison | null> {
+  try {
+    const res = await apiFetch(`${API_BASE}/ml/history/${encodeURIComponent(versionId)}`);
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function fetchMlModelCard(): Promise<MlModelCard> {
   try {

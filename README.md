@@ -10,17 +10,17 @@
 
 MDIP adalah platform pendukung keputusan (*AI Decision Intelligence Layer*) terpadu yang dirancang khusus untuk industri manufaktur berbasis proyek (fabrikasi presisi, permesinan CNC, rekayasa perkakas, dan perakitan sub-sistem). Platform ini menggabungkan:
 1. **AI Project Scheduler & Delay-Risk ML Engine:** Ekstraksi struktur aktivitas proyek (WBS) otomatis dari jadwal Excel/PDF tidak baku, normalisasi tanggal terencana vs kapasitas aktual, dan estimasi probabilitas deviasi keterlambatan (*Critical Path Method + Supervised XGBoost* dengan penjelasan *root-cause* berbasis SHAP, serta simulasi Monte Carlo untuk risiko tingkat proyek).
-2. **AI Manufacturing Copilot:** Kokpit operasional interaktif berbasis peran kerja (*role-based cockpit*), memonitor risiko kritis secara proaktif, menyajikan rekomendasi tindakan terprioritas (*AI Decision Brief* dengan alur *human-in-the-loop audit review*), dan asisten RAG untuk penelusuran SOP dan panduan penanganan kendala mesin dengan sitasi dokumen terverifikasi (PoC saat ini memakai pencocokan kata kunci atas indeks SOP bawaan).
+2. **AI Manufacturing Copilot:** Kokpit operasional interaktif berbasis peran kerja (*role-based cockpit*), memonitor risiko kritis secara proaktif, menyajikan rekomendasi tindakan terprioritas (*AI Decision Brief* dengan alur *human-in-the-loop audit review*), dan asisten RAG berbasis **BM25 (`k1=1.5, b=0.75`) + *diversity reranking*** atas indeks SOP dengan sitasi klausa terverifikasi serta sintesis DeepSeek/Gemini opsional (plus mode *on-premises* tanpa panggilan LLM eksternal).
 3. **iRoom Workspace:** Ruang kerja terhubung untuk pengiriman material, progres proyek, persetujuan gambar teknik, quotation & PO, dan pelacakan operasi.
 
-> **Status PoC:** Model XGBoost (*hurdle model*: klasifikasi terlambat + regresi slip) dilatih pada **4.149 aktivitas historis nyata** (251 proyek publik: DSLIB dan log CNC 4TU, bobot 5×) ditambah **7.855 aktivitas sintetis** (900 proyek simulasi, `backend/ml/generate_dataset.py`). Data mitra industri belum tersedia dan akan dipakai pada fase pilot. Metrik lengkap ada di `backend/ml/artifacts/model_card.json`:
+> **Status PoC:** Model XGBoost (*hurdle model*: klasifikasi terlambat dengan regularisasi `max_depth=3, reg_alpha=0.5, reg_lambda=3.0` + regresi slip) dilatih pada **4.149 aktivitas historis nyata** (251 proyek publik: DSLIB dan log CNC 4TU, bobot 5×) ditambah **7.855 aktivitas sintetis** (900 proyek simulasi, `backend/ml/generate_dataset.py`). Data mitra industri belum tersedia dan akan dipakai pada fase pilot. Metrik lengkap ada di `backend/ml/artifacts/model_card.json`:
 >
 > | Evaluasi | ROC-AUC | Presisi | Recall | Baseline aturan lama (AUC) |
 > |---|---|---|---|---|
-> | Uji campuran (sintetis + nyata) | 0,92 | 0,64 | 0,89 | 0,67 |
-> | **Proyek nyata yang tidak ikut dilatih** (51 proyek, 936 aktivitas) | **0,78** | **0,36** | **0,45** | 0,53 |
+> | Uji campuran (sintetis + nyata) | 0,92 | 0,67 | 0,87 | 0,67 |
+> | **Proyek nyata yang tidak ikut dilatih** (51 proyek, 936 aktivitas) | **0,79** | **0,37** | **0,33** | 0,53 |
 >
-> Presisi dan recall diukur pada **ambang 0,25**. Ambang ini dipilih otomatis oleh `backend/ml/train.py` dengan memaksimalkan F1 pada 50 proyek nyata validasi yang disisihkan dari data latih (data uji tidak dipakai). Dibanding ambang bawaan 0,5, recall pada proyek nyata naik dari 0,16 menjadi 0,45 (F1 0,25 → 0,40), sementara presisi turun dari 0,61 menjadi 0,36: sekitar 1 dari 3 aktivitas yang ditandai benar-benar terlambat. Aplikasi menandai aktivitas dengan risiko ≥ 0,25 sebagai **Watch** dan ≥ 0,60 sebagai **Hold**. Dalam *mengurutkan* risiko, model jauh lebih baik dari aturan lama (AUC 0,78 vs 0,53); ambang dan kalibrasi tetap perlu disetel ulang dengan data mitra. Data iRoom dan KPI lain masih berupa data contoh. Frontend memiliki *fallback* ke `web/src/lib/mock-data.ts` sehingga tetap dapat berjalan tanpa backend.
+> Presisi dan recall diukur pada **ambang 0,31**. Ambang ini dipilih otomatis oleh `backend/ml/train.py` dengan memaksimalkan F1 pada 50 proyek nyata validasi yang disisihkan dari data latih (data uji tidak dipakai). Dibanding ambang bawaan 0,5, recall pada proyek nyata naik dari 0,12 menjadi 0,33 (F1 0,21 → 0,35; Brier 0,0996; MAE slip 0,70 hari), sementara presisi turun dari 0,63 menjadi 0,37. Aplikasi menandai aktivitas dengan risiko ≥ 0,31 sebagai **Watch** dan ≥ 0,60 sebagai **Hold**. Dalam *mengurutkan* risiko, model jauh lebih baik dari aturan lama (AUC 0,79 vs 0,53); ambang dan kalibrasi tetap perlu disetel ulang dengan data mitra. Data iRoom dan KPI lain masih berupa data contoh. Frontend memiliki *fallback* ke `web/src/lib/mock-data.ts` sehingga tetap dapat berjalan tanpa backend.
 >
 > **Sumber data nyata** (diunduh ke `backend/ml/data/raw/`; data mentah maupun turunannya tidak di-commit dan tidak didistribusikan ulang):
 > - **DSLIB v3.4** (*Dynamic Scheduling Empirical Project Library*, OR&S Group, Ghent University), basis data proyek empiris: [halaman data OR&S](https://www.projectmanagement.ugent.be/research/data/realdata) · [GitHub](https://github.com/MarioVanhoucke/DSLIB-Dynamic-Scheduling-Empirical-Project-Library). Tidak ada lisensi tertulis (repositori GitHub-nya tanpa berkas LICENSE); data dibagikan untuk penelitian dan pengguna diminta mengutip: Batselier, J. & Vanhoucke, M. (2015). *Construction and evaluation framework for a real-life project database*. International Journal of Project Management, 33(3), 697–710. https://doi.org/10.1016/j.ijproman.2014.09.004
@@ -43,14 +43,16 @@ youngprenur/ (MDIP)
 ├── README.md
 ├── package.json                          # Skrip root (dev/build/start/lint → web/)
 ├── backend/vercel.json                  # Deploy backend sebagai Vercel Function
+├── backend/.vercelignore                 # Mengecualikan .venv, tests, dan raw dataset dari deploy
 ├── .mcp.json                             # Konfigurasi MCP (Supabase, Context7) untuk Claude Code
 ├── .github/workflows/
 │   └── ci.yml                            # Lint, unit test & smoke test (frontend di-deploy oleh Vercel)
 │
 ├── docs/
+│   ├── MDIP_OVERVIEW.md                  # Ringkasan arsitektur, ML, keamanan, & verifikasi siap-bagi
 │   ├── MDIP_PRD.md / MDIP_TRD.md / MDIP_DRD.md   # Product / Technical / Decision Requirement Docs
-│   ├── 01_…08_*.md                       # Dokumen lomba: inovasi, riset pasar, kelayakan, SWOT/TOWS,
-│   │                                     #   rencana bisnis, pitch deck, persona, bukti uji TRL 3
+│   ├── 01_…09_*.md                       # Dokumen lomba: inovasi, riset pasar, kelayakan, SWOT/TOWS,
+│   │                                     #   rencana bisnis, pitch deck, persona, bukti uji TRL 3, demo
 │   ├── evidence/
 │   │   ├── test_results.json             # Log otomatis dari backend/tests/test_system.py
 │   │   └── openapi.json                  # Kontrak API (python scripts/export_openapi.py)
@@ -59,20 +61,22 @@ youngprenur/ (MDIP)
 ├── supabase/migrations/                  # Skema Postgres untuk mode Supabase
 │
 ├── backend/                              # FastAPI Backend
-│   ├── main.py                           # Entrypoint: membuat app + memasang router
+│   ├── main.py                           # Entrypoint: FastAPI app, CORS, security headers, router
 │   ├── app/
-│   │   ├── api/                          # Router per area: auth, system, scheduler, risks, ml,
-│   │   │                                 #   iroom, dashboard, knowledge, legacy (pra-v1)
+│   │   ├── api/                          # Router per area: system, public, scheduler, risks, ml,
+│   │   │                                 #   iroom, knowledge, files
 │   │   ├── services/
-│   │   │   ├── insights.py               # Decision brief, KPI, lini produksi, performa, ringkasan IRoom
-│   │   │   └── copilot.py                # Copilot SOP (retrieval + sintesis Gemini opsional)
+│   │   │   ├── insights.py               # Decision brief berbasis analisis aktif & SOP
+│   │   │   ├── file_intake.py            # Validasi magic-byte, zip-bomb guard, & ekstraksi draf SOP
+│   │   │   └── copilot.py                # Copilot SOP (BM25 + diversity rerank + sintesis LLM opsional)
 │   │   ├── state.py                      # Jadwal baseline pabrik + jadwal milik tiap pengguna
-│   │   ├── security.py                   # Login wajib, rate limit, CORS, mode on-premises
-│   │   ├── schemas.py                    # Model request Pydantic
-│   │   └── config.py                     # Path & nilai default
+│   │   ├── security.py                   # Verifikasi Supabase JWKS, rate limit, CORS, mode on-premises
+│   │   ├── supabase_auth.py              # Verifikasi JWT Supabase (ES256/RS256)
+│   │   ├── schemas.py                    # Model request Pydantic dengan batas panjang payload
+│   │   └── config.py                     # Path, nilai default, dan daftar peran pabrik
 │   ├── database/                         # Persistensi: Supabase jika SUPABASE_* key diset, selain itu SQLite
-│   │                                     #   _core, accounts, setup, schedules, plant_data, decisions
-│   ├── seed_data.py                      # Data contoh awal (IRoom, SOP, akun demo)
+│   │                                     #   _core, setup, schedules, plant_data, decisions
+│   ├── seed_data.py                      # Data contoh awal (IRoom, SOP)
 │   ├── schedule_parser/                  # Parser jadwal + Critical Path Method (CPM)
 │   │                                     #   base, tables, documents, ai_reader, cpm
 │   ├── ml/
@@ -135,14 +139,15 @@ npm run dev
 Frontend memanggil backend di `http://localhost:8000` secara default; ubah lewat variabel lingkungan `NEXT_PUBLIC_API_URL`. Jika backend tidak aktif, frontend otomatis memakai data contoh.
 
 ### C. Melatih Ulang Model Delay-Risk (opsional)
-Model terlatih sudah tersimpan di `backend/ml/artifacts/`. Untuk membuat ulang dataset dan melatih ulang:
+Model terlatih sudah tersimpan di `backend/ml/artifacts/`. Untuk membuat ulang dataset dan melatih ulang secara lokal (`scikit-learn` ada di `requirements-dev.txt` agar bundle Vercel tetap ramping):
 ```bash
 cd backend
+pip install -r requirements-dev.txt
 python -m ml.generate_dataset      # data sintetis
 python -m ml.build_real_dataset    # data nyata (butuh berkas di ml/data/raw/)
 python -m ml.train
 ```
-Retraining lewat API (`POST /api/v1/ml/retrain`) hanya aktif jika server memiliki `MDIP_ADMIN_KEY`, dan permintaan harus mengirim header `X-Admin-Key`.
+Retraining lewat API (`POST /api/v1/ml/retrain`) hanya aktif jika server memiliki `MDIP_ADMIN_KEY` (header `X-Admin-Key`) dan `scikit-learn` terpasang; di runtime serverless Vercel tanpa `scikit-learn`, endpoint ini mengembalikan HTTP `501`.
 
 ### D. Pengujian & Verifikasi Sistem (TRL 3)
 ```bash
@@ -174,8 +179,8 @@ Langkah menghubungkan situs publik ke backend sungguhan:
 
 Akun baru mendapat workspace dan identitas reviewer `supabase:<UUID>`. Untuk akun lama, verifikasi kepemilikan kedua identitas terlebih dahulu. Dengan Supabase Admin API server-side, set `app_metadata.mdip_user_id` ke ID internal MDIP lama dan, khusus pengguna Firebase, `app_metadata.mdip_firebase_uid` ke UID Firebase lama. Pertahankan field metadata lain ketika memperbarui akun. Pengguna perlu memperbarui sesi sesudahnya. Pemetaan eksplisit ini memulihkan akses ke jadwal, audit, dan grant reviewer lama. Jangan isi metadata ini dari input pengguna. Akun email/password Firebase perlu mendaftar atau diundang ke Supabase. Salin SOP dan record iRoom yang hanya tersimpan di Firestore ke backend sebelum cutover.
 
-Function Vercel dimuat ulang setelah lama tidak dipakai; permintaan pertama butuh beberapa detik, jadi buka `<URL backend>/health` sekali sebelum demo. Retraining model (`/api/v1/ml/retrain`) tidak bisa menyimpan model di Vercel; jalankan secara lokal.
+Function Vercel dimuat ulang setelah lama tidak dipakai; permintaan pertama butuh beberapa detik, jadi buka `<URL backend>/health` sekali sebelum demo. Retraining model (`/api/v1/ml/retrain`) dinonaktifkan di Vercel (mengembalikan HTTP `501` karena `scikit-learn` dipisahkan ke `requirements-dev.txt`); jalankan `python -m ml.train` secara lokal.
 
-**Akses API:** semua endpoint memerlukan login, kecuali health check, login/registrasi, model card, dan `POST /api/v1/scheduler/inspect` (pratinjau publik CSV/Excel yang tidak menyimpan apa pun). Setiap pengguna punya jadwal aktif sendiri; unggahan satu pengguna tidak mengubah tampilan pengguna lain. Mode **On-premises** di dashboard membuat server tidak memanggil Google Gemini untuk dokumen maupun Copilot.
+**Akses API & Keamanan:** semua endpoint memerlukan token Supabase Auth yang diverifikasi via JWKS, kecuali health check (`/health`, `/api/health`), model card (`/api/v1/ml/model-card`), dan `POST /api/v1/scheduler/inspect` (pratinjau publik CSV/Excel/.xer/.xml ≤ 2 MB yang tidak menyimpan apa pun). Seluruh unggahan melewati pemeriksaan *magic-byte*, batas zip-bomb (`≤ 40 MB`), `defusedxml` untuk XML/DOCX, batas 100 halaman PDF, *rate limiting* per user/IP, batas panjang payload Pydantic, pembatas *prompt-injection* (`<untrusted_plant_data>` / `<untrusted_schedule_document>`), serta header keamanan (`CSP`, `HSTS`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store`). Mode **On-premises** di dashboard membuat server tidak memanggil DeepSeek/Gemini untuk dokumen maupun Copilot.
 
-**Persetujuan produksi:** Tambahkan migrasi `supabase/migrations/20261120010000_workspace_decision_reviews.sql` ke database Supabase dan deploy ulang `firestore.rules` bersama rilis ini. Atur `MDIP_DECISION_REVIEWERS` di Environment Variables proyek backend dengan objek JSON yang memetakan `supabase:<UUID>`, `firebase:<UID>` atau `mdip:<ID akun>` ke peran reviewer, misalnya `{"supabase:UUID_REVIEWER":"Plant Manager"}`. Peran yang dipilih di UI hanya mengatur tampilan dashboard. Review tersimpan di FastAPI setelah status dan audit log berhasil ditulis dalam satu transaksi. Entri lama tanpa pemilik tetap tersimpan di database tetapi tidak muncul di workspace pengguna. Riwayat Firestore lama tetap tersimpan tanpa akses dari klien.
+**Persetujuan produksi:** Tambahkan seluruh migrasi di `supabase/migrations/` (termasuk `20261120010000_workspace_decision_reviews.sql`) ke database Supabase. Atur `MDIP_DECISION_REVIEWERS` di Environment Variables proyek backend dengan objek JSON yang memetakan `supabase:<UUID>` ke peran reviewer, misalnya `{"supabase:UUID_REVIEWER":"Plant Manager"}`, dan pastikan seluruh origin frontend (mis. `https://mdip-ecru.vercel.app,https://mdip-k3n7s-projects.vercel.app`) tercantum pada `MDIP_CORS_ORIGINS` (atau gunakan `MDIP_CORS_ORIGIN_REGEX`). Peran yang dipilih di UI hanya mengatur tampilan dashboard; peran otoritatif diambil dari `app_metadata.role` atau `MDIP_DECISION_REVIEWERS`. Review tersimpan di FastAPI setelah status dan audit log berhasil ditulis dalam satu transaksi.

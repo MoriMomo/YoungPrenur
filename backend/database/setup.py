@@ -269,10 +269,13 @@ def init_db() -> None:
                 high_risk_count INTEGER NOT NULL,
                 overall_delay_probability REAL,
                 p50_slippage_days REAL,
-                p80_slippage_days REAL
+                p80_slippage_days REAL,
+                tasks TEXT
             )
             """
         )
+        if "tasks" not in {row["name"] for row in conn.execute("PRAGMA table_info(prediction_versions)")}:
+            conn.execute("ALTER TABLE prediction_versions ADD COLUMN tasks TEXT")
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_prediction_versions_ws_id ON prediction_versions (workspace, id DESC)"
         )

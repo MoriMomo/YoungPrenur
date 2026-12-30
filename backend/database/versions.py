@@ -3,10 +3,10 @@
 import hashlib
 import json
 import urllib.parse
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 from uuid import uuid4
 
-from database._core import _connect, _now_iso, _sb_request, _supabase_key, log
+from database._core import _connect, _from_jsonb, _now_iso, _sb_request, _supabase_key, log
 from database.plant_data import get_sops
 
 
@@ -101,6 +101,15 @@ def record_prediction_version(
             "overall_delay_probability": analysis.get("overall_delay_probability"),
             "p50_slippage_days": analysis.get("estimated_project_slippage_days"),
             "p80_slippage_days": analysis.get("p80_slippage_days"),
+            "tasks": [
+                {
+                    "code": t.get("code"),
+                    "task": t.get("task"),
+                    "delay_risk": t.get("delay_risk"),
+                    "expected_slip_days": t.get("expected_slip_days"),
+                }
+                for t in tasks
+            ],
         }
         with _connect() as conn:
             conn.execute(
@@ -108,8 +117,8 @@ def record_prediction_version(
                 INSERT INTO prediction_versions (
                     version_id, created_at, trigger, workspace, project_name, schedule_hash,
                     model_version, model_trained_at, sop_version_hash, task_count, high_risk_count,
-                    overall_delay_probability, p50_slippage_days, p80_slippage_days
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    overall_delay_probability, p50_slippage_days, p80_slippage_days, tasks
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     row["version_id"], row["created_at"], row["trigger"], row["workspace"],
@@ -117,6 +126,7 @@ def record_prediction_version(
                     row["model_trained_at"], row["sop_version_hash"], row["task_count"],
                     row["high_risk_count"], row["overall_delay_probability"],
                     row["p50_slippage_days"], row["p80_slippage_days"],
+                    json.dumps(row["tasks"]),
                 ),
             )
         if _supabase_key():
@@ -158,6 +168,37 @@ def get_prediction_versions(workspace: Optional[str] = None, limit: int = 50) ->
                 (workspace, limit),
             ).fetchall()
     return [dict(row) for row in rows]
+
+
+def get_prediction_version(
+    version_id: str, workspace: str
+) -> Optional[Tuple[Dict[str, Any], Optional[Dict[str, Any]]]]:
+    """One version of this workspace with its per-task predictions, and the version before it."""
+    if _supabase_key():
+        def fetch(**filters: str) -> Optional[Dict[str, Any]]:
+            params = {
+                "select": f"id,{_FIELDS},tasks", "workspace": f"eq.{workspace}", "order": "id.desc", "limit": "1", **filters
+            }
+            rows = _sb_request("GET", "prediction_versions", query=urllib.parse.urlencode(params))
+            return rows[0] if rows else None
+
+        try:
+            version = fetch(version_id=f"eq.{version_id}")
+            return (version, fetch(id=f"lt.{version['id']}")) if version else None
+        except Exception:
+            log.warning("Supabase: failed to read prediction_version; falling back to SQLite", exc_info=True)
+
+    with _connect() as conn:
+        rows = conn.execute(
+            f"""
+            SELECT {_FIELDS}, tasks FROM prediction_versions
+            WHERE workspace = ? AND id <= (SELECT id FROM prediction_versions WHERE version_id = ? AND workspace = ?)
+            ORDER BY id DESC LIMIT 2
+            """,
+            (workspace, version_id, workspace),
+        ).fetchall()
+    found = [{**dict(row), "tasks": _from_jsonb(row["tasks"])} for row in rows]
+    return (found[0], found[1] if len(found) > 1 else None) if found else None
 
 
 def record_sop_change_version(

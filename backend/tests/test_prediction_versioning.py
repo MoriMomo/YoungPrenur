@@ -169,6 +169,52 @@ class TestPredictionVersioning(SecurityTestBase):
         self.assertEqual(len(bob_versions), 1)
         self.assertEqual(bob_versions[0]["workspace"], "usr-bob")
 
+    def test_version_detail_compares_tasks_with_the_previous_version(self):
+        for days in (b"3", b"9"):
+            csv = b"Task Code,Task Name,Planned Duration,Actual Duration,Predecessors\nT1,Cut plate,2," + days + b",\nT2,Weld frame,3,4,T1\n"
+            resp = self.client.post(
+                "/api/v1/scheduler/upload",
+                headers=_auth("token-alice"),
+                files={"file": ("p.csv", io.BytesIO(csv), "text/csv")},
+            )
+            self.assertEqual(resp.status_code, 200, resp.text)
+        newest, oldest = self.client.get("/api/v1/ml/history", headers=_auth("token-alice")).json()["versions"]
+        self.assertNotIn("tasks", newest)
+
+        url = f"/api/v1/ml/history/{newest['version_id']}"
+        detail = self.client.get(url, headers=_auth("token-alice")).json()
+        self.assertEqual(detail["previous"]["version_id"], oldest["version_id"])
+        scored = state.get_analysis(ALICE_USER["id"])["tasks"]
+        self.assertEqual(
+            [(t["code"], t["delay_risk"], t["expected_slip_days"]) for t in detail["version"]["tasks"]],
+            [(t["code"], t["delay_risk"], t["expected_slip_days"]) for t in scored],
+        )
+        self.assertNotEqual(detail["version"]["tasks"], detail["previous"]["tasks"])
+
+        first = self.client.get(f"/api/v1/ml/history/{oldest['version_id']}", headers=_auth("token-alice")).json()
+        self.assertIsNone(first["previous"])
+        self.assertEqual(self.client.get(url, headers=_auth("token-bob")).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 401)
+
+    def test_supabase_detail_reads_stay_inside_the_workspace(self):
+        rows = [[{"id": 7, "version_id": "VER-b", "tasks": []}], [{"id": 5, "version_id": "VER-a", "tasks": None}]]
+        with patch("database.versions._supabase_key", return_value="k"), patch(
+            "database.versions._sb_request", side_effect=rows
+        ) as request:
+            version, previous = database.get_prediction_version("VER-b", workspace="usr-1")
+        self.assertEqual((version["version_id"], previous["version_id"]), ("VER-b", "VER-a"))
+        queries = [call.kwargs["query"] for call in request.call_args_list]
+        self.assertTrue(all("workspace=eq.usr-1" in q for q in queries))
+        self.assertIn("id=lt.7", queries[1])
+
+    def test_older_database_gains_the_tasks_column(self):
+        with closing(sqlite3.connect(database.DB_PATH)) as conn, conn:
+            conn.execute("ALTER TABLE prediction_versions DROP COLUMN tasks")
+        database.init_db()
+        self.assertIsNotNone(
+            database.record_prediction_version("upload", state.get_analysis(ALICE_USER["id"]), workspace=ALICE_USER["id"])
+        )
+
     def test_sqlite_table_is_append_only_and_write_failure_does_not_fail_upload(self):
         self.client.post(
             "/api/v1/scheduler/upload",

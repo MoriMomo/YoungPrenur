@@ -25,6 +25,7 @@ const ROUTE_TITLES: Record<string, [string, string]> = {
   "/dashboard": ["Overview", "Ringkasan"],
   "/dashboard/iroom": ["Plant records", "Catatan pabrik"],
   "/dashboard/scheduler": ["Scheduler", "Penjadwal"],
+  "/dashboard/history": ["Prediction history", "Riwayat prediksi"],
   "/dashboard/knowledge": ["SOP knowledge", "Pengetahuan SOP"],
   "/dashboard/copilot": ["Copilot", "Copilot"],
 };
