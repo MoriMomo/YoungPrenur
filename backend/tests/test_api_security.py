@@ -315,7 +315,7 @@ class TestCors(SecurityTestBase):
 
     def test_origin_override_from_env(self):
         with patch.dict(os.environ, {"MDIP_CORS_ORIGINS": "https://a.example, https://b.example/"}):
-            self.assertEqual(security.cors_origins(), ["https://a.example", "https://b.example"])
+            self.assertEqual(security.cors_origins(), [security.PUBLIC_SITE_ORIGIN, "https://a.example", "https://b.example"])
 
 
 class TestClientIp(unittest.TestCase):

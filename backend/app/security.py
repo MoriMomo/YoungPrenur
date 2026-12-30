@@ -23,6 +23,9 @@ from app.supabase_auth import supabase_user
 
 PRODUCTION = os.environ.get("VERCEL_ENV") == "production" or os.environ.get("MDIP_ENV", "").lower() == "production"
 
+# The public site is always allowed, so a stale MDIP_CORS_ORIGINS cannot cut it off from the API.
+PUBLIC_SITE_ORIGIN = "https://mdip.sclassbinus.com"
+
 DEFAULT_CORS_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
@@ -32,11 +35,10 @@ DEFAULT_CORS_ORIGINS = [
 
 
 def cors_origins() -> List[str]:
-    """Allowed browser origins; override with MDIP_CORS_ORIGINS (comma-separated)."""
+    """Allowed browser origins: the public site plus MDIP_CORS_ORIGINS (comma-separated), or localhost when that is unset."""
     raw = os.environ.get("MDIP_CORS_ORIGINS", "").strip()
-    if not raw:
-        return DEFAULT_CORS_ORIGINS
-    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+    origins = [o.strip().rstrip("/") for o in raw.split(",") if o.strip()] or DEFAULT_CORS_ORIGINS
+    return [PUBLIC_SITE_ORIGIN, *(o for o in origins if o != PUBLIC_SITE_ORIGIN)]
 
 
 def cors_origin_regex() -> Optional[str]:
